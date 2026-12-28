@@ -23,8 +23,20 @@ async function loadGramJS() {
 }
 
 async function resolveConfig(customApiId, customApiHash) {
-  if (customApiId && customApiHash) {
-    return { apiId: Number(customApiId), apiHash: String(customApiHash).trim() };
+  const idStr = String(customApiId || '').trim();
+  const hashStr = String(customApiHash || '').trim();
+  if (idStr || hashStr) {
+    if (!idStr || !hashStr) {
+      throw new Error('Please enter both Custom API ID and API Hash.');
+    }
+    const parsedId = Number(idStr);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      throw new Error('Custom API ID must be a valid positive number.');
+    }
+    if (hashStr.length < 16) {
+      throw new Error('Custom API Hash looks invalid. Copy it directly from my.telegram.org.');
+    }
+    return { apiId: parsedId, apiHash: hashStr };
   }
   const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.protocol === 'capacitor:');
   const url = isLocal ? 'https://telicloud.pages.dev/api/config' : '/api/config';
@@ -37,7 +49,7 @@ async function resolveConfig(customApiId, customApiHash) {
   if (!data.apiId || !data.apiHash) {
     throw new Error('Please enter your API ID & API Hash under Custom API Credentials.');
   }
-  return { apiId: Number(data.apiId), apiHash: String(data.apiHash) };
+  return { apiId: Number(data.apiId), apiHash: String(data.apiHash).trim() };
 }
 
 async function getClient() {
