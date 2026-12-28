@@ -168,14 +168,33 @@ export async function downloadThumbnail(msgId) {
   const msg = messages?.[0];
   if (!msg || !msg.media) return '';
   try {
-    const data = await client.downloadMedia(msg, { thumb: 0 });
-    if (!data) return '';
+    // Pick a crisp medium thumbnail instead of index 0 (stripped tiny blur)
+    const sizes = msg.photo?.sizes || msg.media?.photo?.sizes || msg.document?.thumbs || msg.media?.document?.thumbs || [];
+    let chosenThumb = 1;
+    for (let i = sizes.length - 1; i >= 0; i -= 1) {
+      const s = sizes[i];
+      if (s?.type === 'm' || s?.type === 'x' || s?.type === 'y' || (s?.w && s.w >= 200)) {
+        chosenThumb = s;
+        break;
+      }
+    }
+    const data = await client.downloadMedia(msg, { thumb: chosenThumb });
+    if (!data || data.length === 0) return '';
     const blob = new Blob([data], { type: 'image/jpeg' });
     const url = URL.createObjectURL(blob);
     thumbCache.set(msgId, url);
     return url;
   } catch (_) {
-    return '';
+    try {
+      const data = await client.downloadMedia(msg, { thumb: 1 });
+      if (!data) return '';
+      const blob = new Blob([data], { type: 'image/jpeg' });
+      const url = URL.createObjectURL(blob);
+      thumbCache.set(msgId, url);
+      return url;
+    } catch (__) {
+      return '';
+    }
   }
 }
 
