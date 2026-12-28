@@ -1,0 +1,10 @@
+{
+  "name": "TeliCloud",
+  "short_name": "TeliCloud",
+  "description": "Private Telegram Cloud Storage Web App & PWA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": []
+}

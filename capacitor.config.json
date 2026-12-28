@@ -1,0 +1,8 @@
+{
+  "appId": "com.telicloud.android",
+  "appName": "TeliCloud",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
