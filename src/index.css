@@ -436,32 +436,32 @@ html, body {
   color: var(--primary);
 }
 
-/* In-App File Preview Modal */
+/* Full-Screen Native App Preview Viewer */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(8px);
+  background: #050811;
   z-index: 80;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
+  flex-direction: column;
 }
 .modal-card {
   width: 100%;
-  max-width: 720px;
-  max-height: 88dvh;
-  background: #fff;
-  border-radius: 24px;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  background: #050811;
+  border-radius: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
 }
 .modal-head {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -469,38 +469,60 @@ html, body {
 }
 .modal-head strong {
   font-size: 14px;
+  color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.modal-head .icon-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  flex-shrink: 0;
+}
 .modal-body {
   flex: 1;
   overflow: auto;
-  padding: 14px;
-  background: #0f172a;
+  padding: 10px;
+  background: #050811;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 260px;
 }
 .modal-body img, .modal-body video {
   max-width: 100%;
-  max-height: 68dvh;
-  border-radius: 12px;
+  max-height: 80dvh;
+  border-radius: 8px;
+  object-fit: contain;
 }
 .modal-body iframe {
   width: 100%;
-  height: 66dvh;
+  height: 100%;
+  min-height: 75dvh;
   border: none;
   background: #fff;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .modal-foot {
-  padding: 12px 16px;
+  padding: 12px 16px 18px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  border-top: 1px solid var(--border-subtle);
+}
+.viewer-spinner {
+  width: 38px;
+  height: 38px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  animation: tv-spin 0.8s linear infinite;
+  margin: 0 auto 14px;
+}
+@keyframes tv-spin {
+  to { transform: rotate(360deg); }
 }
 
 /* Real Gallery Photo Grid */

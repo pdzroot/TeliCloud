@@ -710,7 +710,13 @@ export default function App() {
             </div>
             <div className="modal-body">
               {preview.loading ? (
-                <p style={{ color: '#fff', fontSize: 14 }}>Loading preview from Saved Messages...</p>
+                <div style={{ textAlign: 'center', color: '#cbd5e1' }}>
+                  <div className="viewer-spinner" />
+                  <p style={{ fontSize: 14, fontWeight: 600 }}>Loading from Saved Messages...</p>
+                  <p style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>
+                    {formatBytes(preview.file.size)}
+                  </p>
+                </div>
               ) : preview.error ? (
                 <p style={{ color: '#fca5a5', fontSize: 14 }}>{preview.error}</p>
               ) : preview.file.type?.startsWith('image/') ? (
