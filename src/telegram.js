@@ -3,18 +3,23 @@ let pendingPhoneCodeHash = null;
 let pendingPhone = null;
 let pendingCreds = null;
 
+let gramJSCache = null;
+
 async function loadGramJS() {
-  const [{ Buffer }, { Api, TelegramClient }, { StringSession }] = await Promise.all([
+  if (gramJSCache) return gramJSCache;
+  const [{ Buffer }, { Api, TelegramClient }, { StringSession }, { CustomFile }] = await Promise.all([
     import('buffer'),
     import('telegram'),
     import('telegram/sessions'),
+    import('telegram/client/uploads'),
   ]);
   if (typeof window !== 'undefined') {
     window.Buffer = window.Buffer || Buffer;
     window.global = window.global || window;
     window.process = window.process || { env: {} };
   }
-  return { Buffer, Api, TelegramClient, StringSession };
+  gramJSCache = { Buffer, Api, TelegramClient, StringSession, CustomFile };
+  return gramJSCache;
 }
 
 async function resolveConfig(customApiId, customApiHash) {
@@ -129,8 +134,7 @@ export async function verifyTelegram2FA(password) {
 
 export async function uploadToSavedMessages(file, onProgress) {
   const client = await getClient();
-  const { Buffer } = await loadGramJS();
-  const { CustomFile } = await import('telegram/client/uploads');
+  const { Buffer, CustomFile } = await loadGramJS();
   const arrayBuffer = await file.arrayBuffer();
   const customFile = new CustomFile(
     file.name,

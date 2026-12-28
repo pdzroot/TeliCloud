@@ -491,6 +491,64 @@ export default function App() {
           );
         })()}
 
+        {tab === 'videos' && (() => {
+          const videoFiles = files.filter((f) => f.type?.startsWith('video/'));
+          if (videoFiles.length === 0) {
+            return (
+              <div className="empty-card" style={{ marginTop: 10 }}>
+                <Video size={34} color="#7c3aed" style={{ marginBottom: 8 }} />
+                <p>No videos yet</p>
+                <p className="helper">Uploaded videos will appear here for playback.</p>
+              </div>
+            );
+          }
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6 }}>
+                <h3>VIDEOS ({videoFiles.length})</h3>
+              </div>
+              {videoFiles.map((f) => (
+                <div className="file-row" key={f.id} style={{ cursor: 'pointer' }} onClick={() => openFilePreview(f)}>
+                  <div className="file-icon" style={{ color: '#7c3aed' }}><Video size={19} /></div>
+                  <div className="file-meta">
+                    <strong>{f.name}</strong>
+                    <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                  </div>
+                </div>
+              ))}
+            </>
+          );
+        })()}
+
+        {tab === 'documents' && (() => {
+          const docFiles = files.filter((f) => !f.type?.startsWith('image/') && !f.type?.startsWith('video/'));
+          if (docFiles.length === 0) {
+            return (
+              <div className="empty-card" style={{ marginTop: 10 }}>
+                <FileText size={34} color="#0891b2" style={{ marginBottom: 8 }} />
+                <p>No documents yet</p>
+                <p className="helper">Uploaded PDFs, APKs, ZIPs, and documents will appear here.</p>
+              </div>
+            );
+          }
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6 }}>
+                <h3>DOCUMENTS ({docFiles.length})</h3>
+              </div>
+              {docFiles.map((f) => (
+                <div className="file-row" key={f.id} style={{ cursor: 'pointer' }} onClick={() => openFilePreview(f)}>
+                  <div className="file-icon" style={{ color: '#0891b2' }}><FileText size={19} /></div>
+                  <div className="file-meta">
+                    <strong>{f.name}</strong>
+                    <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                  </div>
+                </div>
+              ))}
+            </>
+          );
+        })()}
+
         {tab === 'transfers' && (
           <div style={{ marginTop: 8 }}>
             {uploadState && (
@@ -595,6 +653,12 @@ export default function App() {
             </button>
             <button className={`drawer-item ${tab === 'gallery' ? 'active' : ''}`} onClick={() => { setTab('gallery'); setDrawerOpen(false); }}>
               <ImageIcon size={18} /> Gallery
+            </button>
+            <button className={`drawer-item ${tab === 'videos' ? 'active' : ''}`} onClick={() => { setTab('videos'); setDrawerOpen(false); }}>
+              <Video size={18} /> Videos
+            </button>
+            <button className={`drawer-item ${tab === 'documents' ? 'active' : ''}`} onClick={() => { setTab('documents'); setDrawerOpen(false); }}>
+              <FileText size={18} /> Documents
             </button>
             <button className={`drawer-item ${tab === 'transfers' ? 'active' : ''}`} onClick={() => { setTab('transfers'); setDrawerOpen(false); }}>
               <ArrowUpRight size={18} /> Upload
