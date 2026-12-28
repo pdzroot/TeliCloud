@@ -1,14 +1,20 @@
-import { Buffer } from 'buffer';
-import { Api, TelegramClient } from 'telegram';
-import { StringSession } from 'telegram/sessions';
-
-if (typeof window !== 'undefined' && !window.Buffer) {
-  window.Buffer = Buffer;
-}
-
 let activeClient = null;
 let pendingPhoneCodeHash = null;
 let pendingPhone = null;
+
+async function loadGramJS() {
+  const [{ Buffer }, { Api, TelegramClient }, { StringSession }] = await Promise.all([
+    import('buffer'),
+    import('telegram'),
+    import('telegram/sessions'),
+  ]);
+  if (typeof window !== 'undefined') {
+    window.Buffer = window.Buffer || Buffer;
+    window.global = window.global || window;
+    window.process = window.process || { env: {} };
+  }
+  return { Api, TelegramClient, StringSession };
+}
 
 async function getConfig() {
   const res = await fetch('/api/config');
@@ -22,6 +28,7 @@ async function getConfig() {
 
 export async function sendTelegramCode(phone) {
   const { apiId, apiHash } = await getConfig();
+  const { TelegramClient, StringSession } = await loadGramJS();
   const session = new StringSession('');
   const client = new TelegramClient(session, apiId, apiHash, {
     connectionRetries: 3,
@@ -39,6 +46,7 @@ export async function verifyTelegramCode(code) {
   if (!activeClient || !pendingPhoneCodeHash || !pendingPhone) {
     throw new Error('Session expired. Please request a new code.');
   }
+  const { Api } = await loadGramJS();
   try {
     await activeClient.invoke(
       new Api.auth.SignIn({
