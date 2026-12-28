@@ -955,6 +955,10 @@ html, body {
   background: linear-gradient(135deg, #0f172a, #1e3a8a);
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
 }
+.help-hero-card.privacy {
+  background: linear-gradient(135deg, #065f46, #047857);
+  box-shadow: 0 14px 32px rgba(6, 95, 70, 0.24);
+}
 .help-hero-badge {
   display: inline-block;
   font-size: 10px;
@@ -1129,4 +1133,164 @@ html, body {
 }
 .help-page-footer {
   margin-top: 18px;
+}
+
+/* Cloudflare Turnstile Verification */
+.cf-turnstile-wrap {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+}
+.cf-fallback-box {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--text);
+}
+.cf-fallback-box.verified {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+.cf-checkbox {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid #94a3b8;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.cf-fallback-box.verified .cf-checkbox {
+  background: #059669;
+  border-color: #059669;
+}
+.cf-label {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+  text-align: left;
+}
+.cf-brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  gap: 2px;
+}
+.cf-brand small {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* Top Upload Notification Banner */
+.top-notify {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 520px;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  border-radius: 18px;
+  padding: 12px 14px;
+  z-index: 120;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.top-notify-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.top-notify-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.top-notify .progress-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-top: 8px;
+}
+
+/* Settings Auto-Backup Toggle & Links */
+.setting-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.72);
+  margin-bottom: 10px;
+}
+.setting-toggle-row strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.setting-toggle-row small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.toggle-switch {
+  width: 46px;
+  height: 26px;
+  border-radius: 99px;
+  border: none;
+  background: #cbd5e1;
+  padding: 3px;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.toggle-switch.on {
+  background: var(--primary);
+  justify-content: flex-end;
+}
+.toggle-knob {
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+.setting-link-btn {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  margin-bottom: 10px;
 }

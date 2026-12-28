@@ -19,6 +19,7 @@ import {
 } from './telegram';
 import PdfViewer from './PdfViewer';
 import HelpPage from './HelpPage';
+import CloudflareVerify from './CloudflareVerify';
 
 const COUNTRIES = [
   { code: '+91', label: '🇮🇳 +91' },
@@ -63,9 +64,20 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('home');
-  const [files, setFiles] = useState([]);
+  const [files, setFiles] = useState(() => {
+    try {
+      const cached = localStorage.getItem('telicloud_files_cache');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [uploadState, setUploadState] = useState(null);
+  const [uploadBanner, setUploadBanner] = useState(null);
+  const bannerTimerRef = useRef(null);
+  const [autoBackup, setAutoBackup] = useState(() => localStorage.getItem('telicloud_auto_backup') === '1');
+  const [cfToken, setCfToken] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [thumbs, setThumbs] = useState({});
@@ -130,7 +142,9 @@ export default function App() {
         return;
       }
 
-      if (s.preview) {
+      if (s.helpModal) {
+        setHelpModal(null);
+      } else if (s.preview) {
         setPreview(null);
       } else if (s.drawerOpen) {
         setDrawerOpen(false);
@@ -164,6 +178,9 @@ export default function App() {
     try {
       const list = await listSavedMessages(30);
       setFiles(list);
+      try {
+        localStorage.setItem('telicloud_files_cache', JSON.stringify(list));
+      } catch (_) {}
       const updated = await refreshProfile();
       localStorage.setItem('telicloud_profile', JSON.stringify(updated));
       setProfile(updated);
@@ -199,6 +216,10 @@ export default function App() {
     const digits = phoneNumber.replace(/\D/g, '');
     if (digits.length < 7 || digits.length > 12) {
       setError('Please enter a valid mobile number.');
+      return;
+    }
+    if (step === 1 && !cfToken) {
+      setError('Please complete the Cloudflare security check first.');
       return;
     }
     setBusy(true);
@@ -263,24 +284,91 @@ export default function App() {
     }
   };
 
+  const showUploadBanner = (data, autoClearMs = 0) => {
+    setUploadBanner(data);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    if (autoClearMs > 0) {
+      bannerTimerRef.current = setTimeout(() => setUploadBanner(null), autoClearMs);
+    }
+  };
+
+  const toggleAutoBackup = async () => {
+    const next = !autoBackup;
+    setAutoBackup(next);
+    localStorage.setItem('telicloud_auto_backup', next ? '1' : '0');
+    if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch (_) {}
+    }
+    showToast(next ? 'Auto-Backup enabled' : 'Auto-Backup turned off');
+  };
+
   const handleFilePicked = async (e) => {
-    const file = e.target.files?.[0];
+    const picked = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
-    setTab('transfers');
-    setUploadState({ name: file.name, pct: 0, error: '' });
-    try {
-      const uploaded = await uploadToSavedMessages(file, (pct) => {
-        setUploadState({ name: file.name, pct, error: '' });
-      });
-      setFiles((prev) => [uploaded, ...prev]);
-      setUploadState({ name: file.name, pct: 100, done: true, error: '' });
-    } catch (err) {
-      setUploadState({
+    if (picked.length === 0) return;
+
+    const total = picked.length;
+    let completed = 0;
+
+    for (let i = 0; i < total; i += 1) {
+      const file = picked[i];
+      setUploadState({ name: file.name, pct: 0, error: '' });
+      showUploadBanner({
+        title: `Uploading ${i + 1} of ${total}`,
         name: file.name,
         pct: 0,
-        error: err?.message || 'Upload failed. Please try again.',
+        done: false,
       });
+      try {
+        const uploaded = await uploadToSavedMessages(file, (pct) => {
+          setUploadState({ name: file.name, pct, error: '' });
+          showUploadBanner({
+            title: `Uploading ${i + 1} of ${total}`,
+            name: file.name,
+            pct,
+            done: false,
+          });
+        });
+        completed += 1;
+        setFiles((prev) => {
+          const nextList = [uploaded, ...prev];
+          try {
+            localStorage.setItem('telicloud_files_cache', JSON.stringify(nextList));
+          } catch (_) {}
+          return nextList;
+        });
+        setUploadState({ name: file.name, pct: 100, done: true, error: '' });
+      } catch (err) {
+        setUploadState({
+          name: file.name,
+          pct: 0,
+          error: err?.message || 'Upload failed. Please try again.',
+        });
+        showUploadBanner({
+          title: 'Upload failed',
+          name: file.name,
+          pct: 0,
+          error: true,
+        }, 4000);
+        return;
+      }
+    }
+
+    const doneMsg = completed === 1
+      ? `${picked[0].name} backed up`
+      : `${completed} files backed up to Saved Messages`;
+
+    showUploadBanner({
+      title: 'Upload Complete',
+      name: doneMsg,
+      pct: 100,
+      done: true,
+    }, 3500);
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('TeliCloud Backup Complete', { body: doneMsg, icon: '/logo.jpg' });
+      } catch (_) {}
     }
   };
 
@@ -430,8 +518,9 @@ export default function App() {
                 </div>
               )}
 
+              <CloudflareVerify onVerified={(token) => { setCfToken(token); if (token && error) setError(''); }} />
               {error && <div className="alert-error">{error}</div>}
-              <button className="btn-primary" disabled={busy} onClick={handleSendOtp}>
+              <button className="btn-primary" disabled={busy || !cfToken} onClick={handleSendOtp}>
                 {busy ? 'Sending Code...' : 'Continue'}
               </button>
 
@@ -536,7 +625,6 @@ export default function App() {
           <HelpPage
             mode={helpModal}
             onBack={() => setHelpModal(null)}
-            onSwitch={(m) => setHelpModal(m)}
           />
         )}
       </div>
@@ -624,9 +712,25 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         style={{ display: 'none' }}
         onChange={handleFilePicked}
       />
+
+      {uploadBanner && (
+        <div className="top-notify">
+          <div className="top-notify-row">
+            <span>{uploadBanner.title}</span>
+            <span>{uploadBanner.error ? '!' : uploadBanner.done ? '✓' : `${uploadBanner.pct}%`}</span>
+          </div>
+          <div className="top-notify-sub">{uploadBanner.name}</div>
+          {!uploadBanner.done && !uploadBanner.error && (
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${Math.max(4, uploadBanner.pct)}%` }} />
+            </div>
+          )}
+        </div>
+      )}
 
       <header className="topbar-pill">
         <button className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Menu">
@@ -971,6 +1075,32 @@ export default function App() {
                 Uploads are saved directly to your Telegram Saved Messages.
               </span>
             </div>
+            <div className="setting-toggle-row">
+              <div>
+                <strong>Auto-Backup (Google Photos Style)</strong>
+                <small>Queue multiple photos &amp; videos with top notification alerts</small>
+              </div>
+              <button
+                type="button"
+                className={`toggle-switch ${autoBackup ? 'on' : ''}`}
+                onClick={toggleAutoBackup}
+                aria-label="Toggle Auto-Backup"
+              >
+                <span className="toggle-knob" />
+              </button>
+            </div>
+            <button className="setting-link-btn" type="button" onClick={() => setHelpModal('privacy')}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <ShieldCheck size={16} color="#059669" /> Privacy Policy
+              </span>
+              <ChevronDown size={16} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
+            </button>
+            <button className="setting-link-btn" type="button" onClick={() => setHelpModal('docs')}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <BookOpen size={16} color="#1a82f7" /> Documentation
+              </span>
+              <ChevronDown size={16} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
+            </button>
             <button className="btn-primary" style={{ marginTop: 6 }} onClick={() => setShowPin(true)}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Lock size={16} /> {savedPin ? 'Lock with Master PIN' : 'Set 6-Digit Master PIN'}
@@ -1074,24 +1204,20 @@ export default function App() {
             </div>
             <div className="modal-body">
               {preview.loading ? (
-                <div style={{ textAlign: 'center', color: '#cbd5e1', width: '80%', maxWidth: 300 }}>
+                <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {thumbs[preview.file.id] && (preview.file.type?.startsWith('image/') || preview.file.type?.startsWith('video/')) && (
                     <img
                       src={thumbs[preview.file.id]}
                       alt={preview.file.name}
-                      style={{ maxWidth: '100%', maxHeight: '40dvh', borderRadius: 12, marginBottom: 14, opacity: 0.75 }}
+                      style={{ maxWidth: '100%', maxHeight: '78dvh', borderRadius: 10, opacity: 0.55, objectFit: 'contain' }}
                     />
                   )}
-                  <div className="viewer-spinner" />
-                  <p style={{ fontSize: 14, fontWeight: 600 }}>
-                    {preview.pct > 0 ? `Loading ${preview.pct}%` : 'Connecting to Saved Messages...'}
-                  </p>
-                  <div className="progress-track" style={{ background: 'rgba(255,255,255,0.14)', marginTop: 12 }}>
-                    <div className="progress-fill" style={{ width: `${preview.pct || 4}%` }} />
+                  <div style={{ position: 'absolute', textAlign: 'center', color: '#fff', width: '72%', maxWidth: 260 }}>
+                    <div className="viewer-spinner" />
+                    <div className="progress-track" style={{ background: 'rgba(255,255,255,0.2)', height: 5 }}>
+                      <div className="progress-fill" style={{ width: `${preview.pct || 8}%` }} />
+                    </div>
                   </div>
-                  <p style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>
-                    {formatBytes(preview.file.size)}
-                  </p>
                 </div>
               ) : preview.error ? (
                 <p style={{ color: '#fca5a5', fontSize: 14 }}>{preview.error}</p>
@@ -1153,6 +1279,12 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+      {helpModal && (
+        <HelpPage
+          mode={helpModal}
+          onBack={() => setHelpModal(null)}
+        />
       )}
       {toast && <div className="app-toast">{toast}</div>}
     </div>

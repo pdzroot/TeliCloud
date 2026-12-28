@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   ArrowLeft,
-  BookOpen,
-  HelpCircle,
   Smartphone,
   ShieldCheck,
   KeyRound,
@@ -17,10 +15,27 @@ import {
   CheckCircle2,
   ExternalLink,
   RefreshCw,
+  Eye,
+  Database,
+  Trash2,
 } from 'lucide-react';
 
-export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
+export default function HelpPage({ mode = 'setup', onBack }) {
   const isSetup = mode === 'setup';
+  const isDocs = mode === 'docs';
+  const isPrivacy = mode === 'privacy';
+
+  const headerTitle = isSetup
+    ? 'How to Setup'
+    : isDocs
+      ? 'Documentation'
+      : 'Privacy Policy';
+
+  const headerSubtitle = isSetup
+    ? 'Quick Start Guide'
+    : isDocs
+      ? 'TeliCloud Reference Manual'
+      : 'Your Data & Security';
 
   return (
     <div className="help-page-shell">
@@ -29,31 +44,14 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
           <ArrowLeft size={19} />
         </button>
         <div className="help-page-title">
-          <strong>{isSetup ? 'How to Setup' : 'Documentation'}</strong>
-          <span>TeliCloud Complete Guide</span>
+          <strong>{headerTitle}</strong>
+          <span>{headerSubtitle}</span>
         </div>
         <div style={{ width: 38 }} />
       </header>
 
-      <div className="help-page-tabs">
-        <button
-          type="button"
-          className={`help-tab-btn ${isSetup ? 'active' : ''}`}
-          onClick={() => onSwitch('setup')}
-        >
-          <HelpCircle size={15} /> How to Setup
-        </button>
-        <button
-          type="button"
-          className={`help-tab-btn ${!isSetup ? 'active' : ''}`}
-          onClick={() => onSwitch('docs')}
-        >
-          <BookOpen size={15} /> Documentation
-        </button>
-      </div>
-
       <main className="help-page-body">
-        {isSetup ? (
+        {isSetup && (
           <>
             <section className="help-hero-card">
               <div className="help-hero-badge">QUICK START GUIDE</div>
@@ -90,8 +88,8 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
                     <CheckCircle2 size={16} color="#059669" /> Verify the 5-Digit OTP
                   </h3>
                   <p>
-                    Tap <strong>Continue</strong>. Telegram will send a 5-digit verification code
-                    inside your official Telegram app chat (not usually by SMS).
+                    Complete the security check and tap <strong>Continue</strong>. Telegram will
+                    send a 5-digit verification code inside your official Telegram app chat.
                   </p>
                   <ul>
                     <li>Enter the 5-digit OTP and tap <strong>Verify Code</strong> (or press Enter).</li>
@@ -155,16 +153,13 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
                 <div className="help-step-num">5</div>
                 <div className="help-step-content">
                   <h3>
-                    <Upload size={16} color="#1a82f7" /> Start Uploading & Viewing
+                    <Upload size={16} color="#1a82f7" /> Auto-Backup & Upload
                   </h3>
                   <p>
-                    Once signed in, tap the blue <strong>+</strong> button or open the <strong>Upload</strong>{' '}
-                    tab to pick any photo, video, PDF, APK, or ZIP file.
+                    Once signed in, tap the blue <strong>+</strong> button or enable{' '}
+                    <strong>Auto-Backup</strong> in Settings to queue multiple photos and videos
+                    with live top notification progress.
                   </p>
-                  <ul>
-                    <li>Everything is stored in your Telegram <strong>Saved Messages</strong>.</li>
-                    <li>Open photos, stream videos, and read PDFs directly inside TeliCloud.</li>
-                  </ul>
                 </div>
               </div>
 
@@ -194,7 +189,9 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
               </div>
             </section>
           </>
-        ) : (
+        )}
+
+        {isDocs && (
           <>
             <section className="help-hero-card docs">
               <div className="help-hero-badge">REFERENCE MANUAL</div>
@@ -207,7 +204,7 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
 
             <section className="help-docs-card">
               <h3>
-                <ShieldCheck size={17} color="#059669" /> Privacy & Architecture
+                <ShieldCheck size={17} color="#059669" /> Privacy &amp; Architecture
               </h3>
               <p>
                 TeliCloud is a client-side web and Android app that talks directly to Telegram via
@@ -246,7 +243,7 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
 
             <section className="help-docs-card">
               <h3>
-                <RefreshCw size={17} color="#7c3aed" /> Built-in File Viewers & Smart Caching
+                <RefreshCw size={17} color="#7c3aed" /> Built-in File Viewers &amp; Smart Caching
               </h3>
               <p>
                 TeliCloud caches opened previews in memory during your session so reopening files is
@@ -277,7 +274,7 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
                 <div className="help-feature-row">
                   <div className="help-feature-icon" style={{ color: '#059669' }}><Package size={18} /></div>
                   <div>
-                    <strong>APK & Archive Files</strong>
+                    <strong>APK &amp; Archive Files</strong>
                     <p>Dedicated package preview card with one-tap download for `.apk`, `.zip`, `.rar`, `.7z`, and backup files.</p>
                   </div>
                 </div>
@@ -296,32 +293,67 @@ export default function HelpPage({ mode = 'setup', onBack, onSwitch }) {
                 <li>On <strong>Home</strong>, pressing Back keeps you safely inside the app instead of exiting accidentally.</li>
               </ol>
             </section>
-
-            <section className="help-docs-card">
-              <h3>
-                <Lock size={17} color="#dc2626" /> Frequently Asked Questions
-              </h3>
-              <div className="help-faq-item">
-                <strong>Where are my uploaded files saved?</strong>
-                <p>Every file is uploaded directly to your own Telegram account&apos;s Saved Messages chat.</p>
-              </div>
-              <div className="help-faq-item">
-                <strong>Will logging out delete my files?</strong>
-                <p>No. Logging out only removes the local session and PIN from this device. Your files remain safe on Telegram.</p>
-              </div>
-              <div className="help-faq-item">
-                <strong>Why does PDF open directly instead of blank white screen?</strong>
-                <p>TeliCloud uses an embedded PDF.js canvas engine instead of browser iframes, ensuring PDFs render cleanly on mobile WebViews.</p>
-              </div>
-            </section>
           </>
         )}
 
-        <div className="help-page-footer">
-          <button className="btn-primary" style={{ marginTop: 0 }} onClick={onBack}>
-            Back to {isSetup ? 'Login' : 'App'}
-          </button>
-        </div>
+        {isPrivacy && (
+          <>
+            <section className="help-hero-card privacy">
+              <div className="help-hero-badge">PRIVACY &amp; SECURITY</div>
+              <h2>Privacy Policy</h2>
+              <p>
+                Effective Date: December 2026. TeliCloud is built with a strict local-first privacy
+                model. We do not collect, sell, or store your personal files or credentials.
+              </p>
+            </section>
+
+            <section className="help-docs-card">
+              <h3>
+                <Database size={17} color="#059669" /> 1. Where Your Files Are Stored
+              </h3>
+              <p>
+                Every photo, video, PDF, APK, and backup you upload through TeliCloud is sent
+                directly to your own Telegram account&apos;s <strong>Saved Messages</strong>. No
+                TeliCloud server stores copies of your files.
+              </p>
+            </section>
+
+            <section className="help-docs-card">
+              <h3>
+                <Eye size={17} color="#1a82f7" /> 2. Data Stored on This Device
+              </h3>
+              <p>To keep you signed in and speed up loading, TeliCloud saves only the following in your browser/app local storage:</p>
+              <ul>
+                <li><strong>Telegram Session Key:</strong> Keeps your account connected without re-entering OTP.</li>
+                <li><strong>Profile Info:</strong> Your display name, Telegram ID, phone number, and avatar thumbnail.</li>
+                <li><strong>Optional Master PIN:</strong> Stored locally to lock the app UI on this device.</li>
+                <li><strong>Preferences:</strong> Settings such as Auto-Backup toggle.</li>
+              </ul>
+            </section>
+
+            <section className="help-docs-card">
+              <h3>
+                <ShieldCheck size={17} color="#7c3aed" /> 3. Security &amp; Encryption
+              </h3>
+              <p>
+                All communication with Telegram uses official MTProto encrypted WebSockets. Your
+                2FA password and OTP are sent directly to Telegram servers and never logged by
+                TeliCloud.
+              </p>
+            </section>
+
+            <section className="help-docs-card">
+              <h3>
+                <Trash2 size={17} color="#dc2626" /> 4. Data Deletion &amp; Logout
+              </h3>
+              <p>
+                When you tap <strong>Sign Out</strong> in Settings, TeliCloud permanently deletes your
+                local session key, profile cache, and Master PIN from this device. Your files remain
+                completely safe inside your Telegram Saved Messages.
+              </p>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );
