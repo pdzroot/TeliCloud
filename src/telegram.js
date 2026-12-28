@@ -1,6 +1,7 @@
 let activeClient = null;
 let pendingPhoneCodeHash = null;
 let pendingPhone = null;
+let pendingCreds = null;
 
 async function loadGramJS() {
   const [{ Buffer }, { Api, TelegramClient }, { StringSession }] = await Promise.all([
@@ -13,32 +14,77 @@ async function loadGramJS() {
     window.global = window.global || window;
     window.process = window.process || { env: {} };
   }
-  return { Api, TelegramClient, StringSession };
+  return { Buffer, Api, TelegramClient, StringSession };
 }
 
-async function getConfig() {
+async function resolveConfig(customApiId, customApiHash) {
+  if (customApiId && customApiHash) {
+    return { apiId: Number(customApiId), apiHash: String(customApiHash).trim() };
+  }
   const res = await fetch('/api/config');
   if (!res.ok) throw new Error('Unable to reach server config.');
   const data = await res.json();
   if (!data.apiId || !data.apiHash) {
-    throw new Error('Server credentials are not configured yet.');
+    throw new Error('Please enter your API ID & API Hash under Custom API Credentials.');
   }
   return { apiId: Number(data.apiId), apiHash: String(data.apiHash) };
 }
 
-export async function sendTelegramCode(phone) {
-  const { apiId, apiHash } = await getConfig();
+async function getClient() {
+  if (activeClient && activeClient.connected) return activeClient;
+  const savedSession = localStorage.getItem('telicloud_session') || '';
+  if (!savedSession) throw new Error('Please sign in again.');
+  const savedApiId = localStorage.getItem('telicloud_api_id');
+  const savedApiHash = localStorage.getItem('telicloud_api_hash');
+  const { apiId, apiHash } = await resolveConfig(savedApiId, savedApiHash);
   const { TelegramClient, StringSession } = await loadGramJS();
-  const session = new StringSession('');
-  const client = new TelegramClient(session, apiId, apiHash, {
+  const client = new TelegramClient(new StringSession(savedSession), apiId, apiHash, {
     connectionRetries: 3,
     useWSS: true,
   });
   await client.connect();
-  const result = await client.sendCode({ apiId, apiHash }, phone);
+  activeClient = client;
+  return client;
+}
+
+async function fetchProfileWithPhoto(client, phone) {
+  const { Buffer } = await loadGramJS();
+  const me = await client.getMe();
+  let photoUrl = '';
+  try {
+    const photoBuf = await client.downloadProfilePhoto(me, { isBig: false });
+    if (photoBuf && photoBuf.length > 0) {
+      photoUrl = `data:image/jpeg;base64,${Buffer.from(photoBuf).toString('base64')}`;
+    }
+  } catch (_) {
+    // No profile photo set on Telegram
+  }
+  return {
+    id: me.id?.toString() || '',
+    name: [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'User',
+    username: me.username || '',
+    phone: phone || me.phone || '',
+    photoUrl,
+  };
+}
+
+export async function sendTelegramCode(phone, customApiId, customApiHash) {
+  const creds = await resolveConfig(customApiId, customApiHash);
+  const { TelegramClient, StringSession } = await loadGramJS();
+  const client = new TelegramClient(new StringSession(''), creds.apiId, creds.apiHash, {
+    connectionRetries: 3,
+    useWSS: true,
+  });
+  await client.connect();
+  const result = await client.sendCode(creds, phone);
   activeClient = client;
   pendingPhoneCodeHash = result.phoneCodeHash;
   pendingPhone = phone;
+  pendingCreds = creds;
+  if (customApiId && customApiHash) {
+    localStorage.setItem('telicloud_api_id', String(creds.apiId));
+    localStorage.setItem('telicloud_api_hash', creds.apiHash);
+  }
   return true;
 }
 
@@ -55,18 +101,9 @@ export async function verifyTelegramCode(code) {
         phoneCode: code,
       })
     );
-    const me = await activeClient.getMe();
-    const sessionString = activeClient.session.save();
-    return {
-      needsPassword: false,
-      session: sessionString,
-      profile: {
-        id: me.id?.toString() || '',
-        name: [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'User',
-        username: me.username || '',
-        phone: pendingPhone,
-      },
-    };
+    const profile = await fetchProfileWithPhoto(activeClient, pendingPhone);
+    const session = activeClient.session.save();
+    return { needsPassword: false, session, profile };
   } catch (err) {
     if (err?.errorMessage === 'SESSION_PASSWORD_NEEDED') {
       return { needsPassword: true };
@@ -77,25 +114,71 @@ export async function verifyTelegramCode(code) {
 
 export async function verifyTelegram2FA(password) {
   if (!activeClient) throw new Error('Session expired. Please start again.');
-  const { apiId, apiHash } = await getConfig();
-  await activeClient.signInWithPassword(
-    { apiId, apiHash },
-    {
-      password: async () => password,
-      onError: (e) => { throw e; },
-    }
-  );
-  const me = await activeClient.getMe();
-  const sessionString = activeClient.session.save();
-  return {
-    session: sessionString,
-    profile: {
-      id: me.id?.toString() || '',
-      name: [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'User',
-      username: me.username || '',
-      phone: pendingPhone || '',
+  const creds = pendingCreds || (await resolveConfig(
+    localStorage.getItem('telicloud_api_id'),
+    localStorage.getItem('telicloud_api_hash')
+  ));
+  await activeClient.signInWithPassword(creds, {
+    password: async () => password,
+    onError: (e) => { throw e; },
+  });
+  const profile = await fetchProfileWithPhoto(activeClient, pendingPhone);
+  const session = activeClient.session.save();
+  return { session, profile };
+}
+
+export async function uploadToSavedMessages(file, onProgress) {
+  const client = await getClient();
+  const result = await client.sendFile('me', {
+    file,
+    caption: file.name,
+    forceDocument: !file.type.startsWith('image/') && !file.type.startsWith('video/'),
+    progressCallback: (progress) => {
+      if (onProgress) onProgress(Math.min(100, Math.round(progress * 100)));
     },
+  });
+  return {
+    id: result.id,
+    name: file.name,
+    size: file.size,
+    type: file.type || 'application/octet-stream',
+    date: new Date().toLocaleDateString(),
   };
+}
+
+export async function listSavedMessages(limit = 25) {
+  const client = await getClient();
+  const messages = await client.getMessages('me', { limit });
+  const files = [];
+  for (const m of messages) {
+    if (!m.media) continue;
+    const doc = m.document || m.media?.document;
+    const photo = m.photo || m.media?.photo;
+    if (doc) {
+      const nameAttr = doc.attributes?.find((a) => a.fileName);
+      files.push({
+        id: m.id,
+        name: nameAttr?.fileName || m.message || `file_${m.id}`,
+        size: Number(doc.size || 0),
+        type: doc.mimeType || 'application/octet-stream',
+        date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
+      });
+    } else if (photo) {
+      files.push({
+        id: m.id,
+        name: m.message || `PHOTO_${m.id}.jpg`,
+        size: 0,
+        type: 'image/jpeg',
+        date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
+      });
+    }
+  }
+  return files;
+}
+
+export async function refreshProfile() {
+  const client = await getClient();
+  return fetchProfileWithPhoto(client, localStorage.getItem('telicloud_phone') || '');
 }
 
 export async function logoutTelegram() {
@@ -105,4 +188,5 @@ export async function logoutTelegram() {
   activeClient = null;
   pendingPhoneCodeHash = null;
   pendingPhone = null;
+  pendingCreds = null;
 }

@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Cloud, Menu, Search, Home, Folder, Image as ImageIcon,
   ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
-  LogOut, ShieldCheck,
+  LogOut, ShieldCheck, KeyRound, ChevronDown, ChevronUp,
+  RefreshCw, File,
 } from 'lucide-react';
 import {
   sendTelegramCode,
   verifyTelegramCode,
   verifyTelegram2FA,
+  uploadToSavedMessages,
+  listSavedMessages,
+  refreshProfile,
   logoutTelegram,
 } from './telegram';
 
@@ -29,15 +33,34 @@ const FOLDERS = [
   { name: 'Backups', icon: HardDrive, color: '#059669' },
 ];
 
+function formatBytes(bytes) {
+  if (!bytes) return '—';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let val = bytes;
+  let i = 0;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i += 1;
+  }
+  return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
 export default function App() {
+  const fileInputRef = useRef(null);
   const [countryCode, setCountryCode] = useState('+91');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [customApiId, setCustomApiId] = useState('');
+  const [customApiHash, setCustomApiHash] = useState('');
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('home');
+  const [files, setFiles] = useState([]);
+  const [loadingFiles, setLoadingFiles] = useState(false);
+  const [uploadState, setUploadState] = useState(null);
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem('telicloud_profile');
@@ -52,6 +75,25 @@ export default function App() {
     ? `${fullPhone.slice(0, 3)}••••••${fullPhone.slice(-4)}`
     : fullPhone;
 
+  const loadFilesAndProfile = async () => {
+    setLoadingFiles(true);
+    try {
+      const list = await listSavedMessages(30);
+      setFiles(list);
+      const updated = await refreshProfile();
+      localStorage.setItem('telicloud_profile', JSON.stringify(updated));
+      setProfile(updated);
+    } catch (_) {
+      // ignore if session offline
+    } finally {
+      setLoadingFiles(false);
+    }
+  };
+
+  useEffect(() => {
+    if (profile) loadFilesAndProfile();
+  }, []);
+
   const handleSendOtp = async () => {
     setError('');
     const digits = phoneNumber.replace(/\D/g, '');
@@ -61,10 +103,10 @@ export default function App() {
     }
     setBusy(true);
     try {
-      await sendTelegramCode(fullPhone);
+      await sendTelegramCode(fullPhone, customApiId.trim(), customApiHash.trim());
       setStep(2);
     } catch (e) {
-      setError(e?.message || 'Could not send verification code. Please check your number.');
+      setError(e?.message || 'Could not send verification code.');
     } finally {
       setBusy(false);
     }
@@ -84,8 +126,10 @@ export default function App() {
         setStep(3);
       } else {
         localStorage.setItem('telicloud_session', res.session);
+        localStorage.setItem('telicloud_phone', fullPhone);
         localStorage.setItem('telicloud_profile', JSON.stringify(res.profile));
         setProfile(res.profile);
+        loadFilesAndProfile();
       }
     } catch (e) {
       setError(e?.message || 'Invalid verification code.');
@@ -104,8 +148,10 @@ export default function App() {
     try {
       const res = await verifyTelegram2FA(password);
       localStorage.setItem('telicloud_session', res.session);
+      localStorage.setItem('telicloud_phone', fullPhone);
       localStorage.setItem('telicloud_profile', JSON.stringify(res.profile));
       setProfile(res.profile);
+      loadFilesAndProfile();
     } catch (e) {
       setError(e?.message || 'Incorrect password.');
     } finally {
@@ -113,11 +159,34 @@ export default function App() {
     }
   };
 
+  const handleFilePicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTab('transfers');
+    setUploadState({ name: file.name, pct: 0, error: '' });
+    try {
+      const uploaded = await uploadToSavedMessages(file, (pct) => {
+        setUploadState({ name: file.name, pct, error: '' });
+      });
+      setFiles((prev) => [uploaded, ...prev]);
+      setUploadState({ name: file.name, pct: 100, done: true, error: '' });
+    } catch (err) {
+      setUploadState({
+        name: file.name,
+        pct: 0,
+        error: err?.message || 'Upload failed. Please try again.',
+      });
+    }
+  };
+
   const handleLogout = async () => {
     await logoutTelegram();
     localStorage.removeItem('telicloud_session');
     localStorage.removeItem('telicloud_profile');
+    localStorage.removeItem('telicloud_phone');
     setProfile(null);
+    setFiles([]);
     setStep(1);
     setOtp('');
     setPassword('');
@@ -160,6 +229,35 @@ export default function App() {
               <p className="helper">
                 An official verification code will be sent directly to your Telegram app.
               </p>
+
+              <button className="accordion-btn" onClick={() => setShowAdvanced(!showAdvanced)}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <KeyRound size={14} color="#1a82f7" />
+                  Custom API Credentials (Optional)
+                </span>
+                {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+
+              {showAdvanced && (
+                <div className="adv-box">
+                  <label className="field-label">API ID</label>
+                  <input
+                    className="input"
+                    style={{ marginBottom: 10 }}
+                    inputMode="numeric"
+                    placeholder="Optional"
+                    value={customApiId}
+                    onChange={(e) => setCustomApiId(e.target.value.replace(/\D/g, ''))}
+                  />
+                  <label className="field-label">API Hash</label>
+                  <input
+                    className="input"
+                    placeholder="Optional"
+                    value={customApiHash}
+                    onChange={(e) => setCustomApiHash(e.target.value)}
+                  />
+                </div>
+              )}
 
               {error && <div className="alert-error">{error}</div>}
               <button className="btn-primary" disabled={busy} onClick={handleSendOtp}>
@@ -217,25 +315,28 @@ export default function App() {
   }
 
   const initials = (profile.name || 'U').slice(0, 2).toUpperCase();
+  const totalBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
 
   return (
     <div className="app-shell">
+      <input
+        ref={fileInputRef}
+        type="file"
+        style={{ display: 'none' }}
+        onChange={handleFilePicked}
+      />
+
       <header className="topbar-pill">
         <button className="icon-btn" onClick={() => setTab('settings')} aria-label="Menu">
           <Menu size={19} />
         </button>
         <div className="topbar-title">TELI<span>CLOUD</span></div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button className="icon-btn" onClick={() => setTab('files')} aria-label="Search">
-            <Search size={18} />
+          <button className="icon-btn" onClick={loadFilesAndProfile} aria-label="Refresh">
+            <RefreshCw size={17} />
           </button>
-          <button
-            className="avatar-btn"
-            onClick={() => setTab('settings')}
-            title={profile.name}
-            aria-label="Profile"
-          >
-            {initials}
+          <button className="avatar-btn" onClick={() => setTab('settings')} title={profile.name}>
+            {profile.photoUrl ? <img src={profile.photoUrl} alt={profile.name} /> : initials}
           </button>
         </div>
       </header>
@@ -245,24 +346,24 @@ export default function App() {
           <>
             <div className="overview-card">
               <h2>STORAGE <span>OVERVIEW</span></h2>
-              <p className="overview-sub">TOTAL STORAGE USED</p>
-              <div className="quota-row">0 B <span>/ Unlimited Cloud</span></div>
+              <p className="overview-sub">TELEGRAM SAVED MESSAGES</p>
+              <div className="quota-row">{formatBytes(totalBytes)} <span>/ Unlimited Cloud</span></div>
               <p className="helper" style={{ textAlign: 'left' }}>
-                Private cloud storage synced with your account.
+                All uploaded files are saved securely in your Telegram Saved Messages.
               </p>
 
               <div className="ring-wrap">
-                <svg width="148" height="148" viewBox="0 0 148 148">
-                  <circle cx="74" cy="74" r="60" fill="none" stroke="rgba(15,23,42,0.08)" strokeWidth="12" />
+                <svg width="144" height="144" viewBox="0 0 144 144">
+                  <circle cx="72" cy="72" r="58" fill="none" stroke="rgba(15,23,42,0.08)" strokeWidth="12" />
                   <circle
-                    cx="74" cy="74" r="60" fill="none" stroke="#1a82f7" strokeWidth="12"
-                    strokeDasharray="377" strokeDashoffset="370" strokeLinecap="round"
-                    transform="rotate(-90 74 74)"
+                    cx="72" cy="72" r="58" fill="none" stroke="#1a82f7" strokeWidth="12"
+                    strokeDasharray="364" strokeDashoffset={files.length ? '345' : '360'} strokeLinecap="round"
+                    transform="rotate(-90 72 72)"
                   />
                 </svg>
                 <div className="ring-center">
-                  <strong>0.00%</strong>
-                  <span>USED</span>
+                  <strong>{files.length}</strong>
+                  <span>FILES</span>
                 </div>
               </div>
             </div>
@@ -272,48 +373,93 @@ export default function App() {
               <button className="link-btn" onClick={() => setTab('files')}>VIEW ALL</button>
             </div>
 
-            <div className="empty-card">
-              <p>No files uploaded yet</p>
-              <p className="helper">Tap the + button to upload photos, videos, or documents.</p>
-            </div>
+            {loadingFiles && files.length === 0 ? (
+              <div className="empty-card"><p className="helper">Loading Saved Messages...</p></div>
+            ) : files.length === 0 ? (
+              <div className="empty-card">
+                <p>No files uploaded yet</p>
+                <p className="helper">Tap the + button below to upload to Telegram Saved Messages.</p>
+              </div>
+            ) : (
+              files.slice(0, 6).map((f) => (
+                <div className="file-row" key={f.id}>
+                  <div className="file-icon"><File size={19} /></div>
+                  <div className="file-meta">
+                    <strong>{f.name}</strong>
+                    <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                  </div>
+                </div>
+              ))
+            )}
           </>
         )}
 
         {tab === 'files' && (
           <>
             <div className="section-head" style={{ marginTop: 6 }}><h3>FOLDERS</h3></div>
-            <div className="grid-2">
+            <div className="grid-2" style={{ marginBottom: 18 }}>
               {FOLDERS.map(({ name, icon: Icon, color }) => (
                 <div className="folder-tile" key={name}>
                   <Icon size={22} color={color} />
                   <strong>{name}</strong>
-                  <small>0 items</small>
+                  <small>Saved Messages</small>
                 </div>
               ))}
             </div>
+            {files.map((f) => (
+              <div className="file-row" key={f.id}>
+                <div className="file-icon"><File size={19} /></div>
+                <div className="file-meta">
+                  <strong>{f.name}</strong>
+                  <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                </div>
+              </div>
+            ))}
           </>
         )}
 
         {tab === 'gallery' && (
           <div className="empty-card" style={{ marginTop: 10 }}>
             <ImageIcon size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
-            <p>Your gallery is empty</p>
-            <p className="helper">Uploaded photos and videos will appear here.</p>
+            <p>{files.filter((f) => f.type?.startsWith('image/')).length} photos saved</p>
+            <p className="helper">Tap + to upload photos & videos to Saved Messages.</p>
           </div>
         )}
 
         {tab === 'transfers' && (
-          <div className="empty-card" style={{ marginTop: 10 }}>
-            <ArrowUpRight size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
-            <p>No active transfers</p>
-            <p className="helper">Upload & download progress will appear here.</p>
+          <div style={{ marginTop: 8 }}>
+            {uploadState && (
+              <div className="upload-bar-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700 }}>
+                  <span>{uploadState.name}</span>
+                  <span>{uploadState.error ? 'Error' : uploadState.done ? 'Done' : `${uploadState.pct}%`}</span>
+                </div>
+                {uploadState.error ? (
+                  <p className="alert-error">{uploadState.error}</p>
+                ) : (
+                  <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${uploadState.pct}%` }} />
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="empty-card">
+              <ArrowUpRight size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
+              <p>Upload to Saved Messages</p>
+              <p className="helper">Pick any photo, video, APK, PDF, or ZIP from your device.</p>
+              <button className="btn-primary" onClick={() => fileInputRef.current?.click()}>
+                + Choose File to Upload
+              </button>
+            </div>
           </div>
         )}
 
         {tab === 'settings' && (
           <div className="card" style={{ maxWidth: '100%', marginTop: 8 }}>
             <div className="profile-card">
-              <div className="profile-avatar-lg">{initials}</div>
+              <div className="profile-avatar-lg">
+                {profile.photoUrl ? <img src={profile.photoUrl} alt={profile.name} /> : initials}
+              </div>
               <div>
                 <h3 style={{ fontSize: 17 }}>{profile.name}</h3>
                 <p className="helper" style={{ marginTop: 2 }}>ID: {profile.id}</p>
@@ -322,7 +468,9 @@ export default function App() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
               <ShieldCheck size={18} color="#059669" />
-              <span className="helper" style={{ margin: 0 }}>Your session stays privately on this device.</span>
+              <span className="helper" style={{ margin: 0 }}>
+                Uploads are saved directly to your Telegram Saved Messages.
+              </span>
             </div>
             <button className="btn-primary" style={{ marginTop: 6 }} onClick={handleLogout}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -333,11 +481,14 @@ export default function App() {
         )}
       </main>
 
-      {(tab === 'home' || tab === 'files') && (
-        <button className="fab" onClick={() => setTab('transfers')} aria-label="Upload">
-          <Plus size={26} />
-        </button>
-      )}
+      <button
+        className="fab"
+        onClick={() => fileInputRef.current?.click()}
+        aria-label="Upload File"
+        title="Upload to Saved Messages"
+      >
+        <Plus size={26} />
+      </button>
 
       <nav className="bottom-pill">
         <button className={`nav-pill-btn ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}>
