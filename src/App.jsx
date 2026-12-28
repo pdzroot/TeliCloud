@@ -283,7 +283,12 @@ export default function App() {
     return (
       <div className="login-shell">
         <div className="brand-hero">
-          <div className="brand-logo"><Cloud size={32} /></div>
+          <img
+            src="/logo.jpg"
+            alt="TeliCloud"
+            className="brand-logo"
+            style={{ objectFit: 'cover', display: 'block', padding: 0 }}
+          />
           <h1>Teli<span>Cloud</span></h1>
           <p>Private Cloud Storage</p>
         </div>

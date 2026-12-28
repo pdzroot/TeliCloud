@@ -26,8 +26,13 @@ async function resolveConfig(customApiId, customApiHash) {
   if (customApiId && customApiHash) {
     return { apiId: Number(customApiId), apiHash: String(customApiHash).trim() };
   }
-  const res = await fetch('/api/config');
-  if (!res.ok) throw new Error('Unable to reach server config.');
+  const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.protocol === 'capacitor:');
+  const url = isLocal ? 'https://telicloud.pages.dev/api/config' : '/api/config';
+  const res = await fetch(url);
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok || !contentType.includes('application/json')) {
+    throw new Error('Unable to load server config. Please enter your API ID & API Hash under Custom API Credentials.');
+  }
   const data = await res.json();
   if (!data.apiId || !data.apiHash) {
     throw new Error('Please enter your API ID & API Hash under Custom API Credentials.');
