@@ -106,7 +106,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab !== 'gallery' || files.length === 0) return;
+    if ((tab !== 'gallery' && tab !== 'videos') || files.length === 0) return;
     let cancelled = false;
     const media = files.filter((f) => f.type?.startsWith('image/') || f.type?.startsWith('video/'));
     (async () => {
@@ -693,12 +693,19 @@ export default function App() {
           }
           return (
             <>
-              <div className="section-head" style={{ marginTop: 6 }}>
-                <h3>VIDEOS ({videoFiles.length})</h3>
+              <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+                <button className="icon-btn" onClick={() => setTab('files')} aria-label="Back">
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>VIDEOS ({videoFiles.length})</h3>
               </div>
               {videoFiles.map((f) => (
                 <div className="file-row" key={f.id} style={{ cursor: 'pointer' }} onClick={() => openFilePreview(f)}>
-                  <div className="file-icon" style={{ color: '#7c3aed' }}><Video size={19} /></div>
+                  <div className="file-icon" style={{ color: '#7c3aed', width: 52, height: 52, overflow: 'hidden', padding: 0 }}>
+                    {thumbs[f.id]
+                      ? <img src={thumbs[f.id]} alt={f.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : <Video size={21} />}
+                  </div>
                   <div className="file-meta">
                     <strong>{f.name}</strong>
                     <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
@@ -722,8 +729,11 @@ export default function App() {
           }
           return (
             <>
-              <div className="section-head" style={{ marginTop: 6 }}>
-                <h3>DOCUMENTS ({docFiles.length})</h3>
+              <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+                <button className="icon-btn" onClick={() => setTab('files')} aria-label="Back">
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>DOCUMENTS ({docFiles.length})</h3>
               </div>
               {docFiles.map((f) => (
                 <div className="file-row" key={f.id} style={{ cursor: 'pointer' }} onClick={() => openFilePreview(f)}>
@@ -910,11 +920,11 @@ export default function App() {
       {preview && (
         <div className="modal-backdrop" onClick={closePreview}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <strong>{preview.file.name}</strong>
-              <button className="icon-btn" onClick={closePreview} aria-label="Close">
-                <X size={18} />
+            <div className="modal-head" style={{ justifyContent: 'flex-start' }}>
+              <button className="icon-btn" onClick={closePreview} aria-label="Back">
+                <ArrowLeft size={19} />
               </button>
+              <strong style={{ flex: 1 }}>{preview.file.name}</strong>
             </div>
             <div className="modal-body">
               {preview.loading ? (
