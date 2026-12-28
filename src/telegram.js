@@ -198,12 +198,20 @@ export async function downloadThumbnail(msgId) {
   }
 }
 
-export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream') {
+export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream', onProgress) {
   const client = await getClient();
   const messages = await client.getMessages('me', { ids: [msgId] });
   const msg = messages?.[0];
   if (!msg || !msg.media) throw new Error('File not found in Saved Messages.');
-  const data = await client.downloadMedia(msg, {});
+  const totalSize = Number(msg.document?.size || msg.media?.document?.size || 0);
+  const data = await client.downloadMedia(msg, {
+    progressCallback: (received, total) => {
+      const denom = Number(total || totalSize || 0);
+      if (onProgress && denom > 0) {
+        onProgress(Math.min(100, Math.round((Number(received) / denom) * 100)));
+      }
+    },
+  });
   if (!data) throw new Error('Could not download file.');
   const blob = new Blob([data], { type: mimeType || 'application/octet-stream' });
   return URL.createObjectURL(blob);

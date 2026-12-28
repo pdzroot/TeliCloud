@@ -208,15 +208,18 @@ export default function App() {
   };
 
   const openFilePreview = async (file) => {
-    setPreview({ file, url: '', loading: true, error: '' });
+    setPreview({ file, url: '', loading: true, pct: 0, error: '' });
     try {
-      const url = await downloadSavedMessage(file.id, file.type);
-      setPreview({ file, url, loading: false, error: '' });
+      const url = await downloadSavedMessage(file.id, file.type, (pct) => {
+        setPreview((prev) => (prev && prev.file.id === file.id ? { ...prev, pct } : prev));
+      });
+      setPreview({ file, url, loading: false, pct: 100, error: '' });
     } catch (err) {
       setPreview({
         file,
         url: '',
         loading: false,
+        pct: 0,
         error: err?.message || 'Unable to open file preview.',
       });
     }
@@ -915,10 +918,15 @@ export default function App() {
             </div>
             <div className="modal-body">
               {preview.loading ? (
-                <div style={{ textAlign: 'center', color: '#cbd5e1' }}>
+                <div style={{ textAlign: 'center', color: '#cbd5e1', width: '80%', maxWidth: 300 }}>
                   <div className="viewer-spinner" />
-                  <p style={{ fontSize: 14, fontWeight: 600 }}>Loading from Saved Messages...</p>
-                  <p style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>
+                  <p style={{ fontSize: 14, fontWeight: 600 }}>
+                    {preview.pct > 0 ? `Loading ${preview.pct}%` : 'Connecting to Saved Messages...'}
+                  </p>
+                  <div className="progress-track" style={{ background: 'rgba(255,255,255,0.14)', marginTop: 12 }}>
+                    <div className="progress-fill" style={{ width: `${preview.pct || 4}%` }} />
+                  </div>
+                  <p style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>
                     {formatBytes(preview.file.size)}
                   </p>
                 </div>
