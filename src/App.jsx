@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Cloud, Menu, Home, Folder, Image as ImageIcon,
-  ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
+  Upload, Settings, Plus, Video, FileText, HardDrive,
   LogOut, ShieldCheck, KeyRound, ChevronDown, ChevronUp,
   RefreshCw, File, X, Download, Package, HelpCircle, BookOpen,
-  Lock, Delete, AlertTriangle,
+  Lock, Delete, AlertTriangle, ArrowLeft,
 } from 'lucide-react';
 import {
   sendTelegramCode,
@@ -739,9 +739,11 @@ export default function App() {
           const backupFiles = files.filter((f) => /\.(zip|rar|7z|tar|gz|bak)$/i.test(f.name || ''));
           return (
             <>
-              <div className="section-head" style={{ marginTop: 6 }}>
-                <h3>BACKUPS ({backupFiles.length})</h3>
-                <button className="link-btn" onClick={() => setTab('files')}>← FILES</button>
+              <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+                <button className="icon-btn" onClick={() => setTab('files')} aria-label="Back">
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>BACKUPS ({backupFiles.length})</h3>
               </div>
               {backupFiles.length === 0 ? (
                 <div className="empty-card">
@@ -782,7 +784,7 @@ export default function App() {
               </div>
             )}
             <div className="empty-card">
-              <ArrowUpRight size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
+              <Upload size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
               <p>Upload to Saved Messages</p>
               <p className="helper">Pick any photo, video, APK, PDF, or ZIP from your device.</p>
               <button className="btn-primary" onClick={() => fileInputRef.current?.click()}>
@@ -845,7 +847,7 @@ export default function App() {
           <ImageIcon size={19} /> GALLERY
         </button>
         <button className={`nav-pill-btn ${tab === 'transfers' ? 'active' : ''}`} onClick={() => setTab('transfers')}>
-          <ArrowUpRight size={19} /> UPLOAD
+          <Upload size={19} /> UPLOAD
         </button>
         <button className={`nav-pill-btn ${tab === 'files' ? 'active' : ''}`} onClick={() => setTab('files')}>
           <Folder size={19} /> FILES
@@ -885,7 +887,7 @@ export default function App() {
               <FileText size={18} /> Documents
             </button>
             <button className={`drawer-item ${tab === 'transfers' ? 'active' : ''}`} onClick={() => { setTab('transfers'); setDrawerOpen(false); }}>
-              <ArrowUpRight size={18} /> Upload
+              <Upload size={18} /> Upload
             </button>
             <button className={`drawer-item ${tab === 'settings' ? 'active' : ''}`} onClick={() => { setTab('settings'); setDrawerOpen(false); }}>
               <Settings size={18} /> Settings
