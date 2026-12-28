@@ -740,3 +740,393 @@ html, body {
   font-size: 12px;
   font-weight: 700;
 }
+
+/* Built-in PDF.js Canvas Viewer */
+.pdf-viewer-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.85);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  color: #f8fafc;
+  flex-shrink: 0;
+}
+.pdf-toolbar-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.pdf-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pdf-zoom-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pdf-zoom-label {
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 42px;
+  text-align: center;
+  color: #e2e8f0;
+}
+.pdf-pages-scroll {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 2px 18px;
+  -webkit-overflow-scrolling: touch;
+}
+.pdf-page-wrap {
+  position: relative;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.pdf-canvas {
+  display: block;
+}
+.pdf-page-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+}
+
+/* Back-button exit toast */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 92px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  z-index: 100;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+  pointer-events: none;
+}
+
+.otp-header-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.otp-back-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  border: none;
+  background: var(--surface-soft);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.otp-input {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* Full-Screen Setup & Documentation Pages */
+.help-page-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.2), transparent 36%),
+    radial-gradient(circle at 88% 14%, rgba(59, 130, 246, 0.18), transparent 38%),
+    var(--bg);
+  overflow: hidden;
+}
+.help-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.help-page-title {
+  text-align: center;
+  flex: 1;
+}
+.help-page-title strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+.help-page-title span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.help-page-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 14px;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+.help-tab-btn {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
+  border-radius: 99px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.help-tab-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 8px 18px rgba(26, 130, 247, 0.25);
+}
+.help-page-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 14px 32px;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  -webkit-overflow-scrolling: touch;
+}
+.help-hero-card {
+  background: linear-gradient(135deg, #1a82f7, #0e5bc4);
+  color: #fff;
+  border-radius: 24px;
+  padding: 22px 20px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-btn);
+}
+.help-hero-card.docs {
+  background: linear-gradient(135deg, #0f172a, #1e3a8a);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+}
+.help-hero-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  margin-bottom: 10px;
+}
+.help-hero-card h2 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.help-hero-card p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  opacity: 0.92;
+}
+.help-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.help-step-card, .help-docs-card {
+  background: var(--glass-strong);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  margin-bottom: 12px;
+}
+.help-step-card {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.help-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.help-step-content {
+  flex: 1;
+  min-width: 0;
+}
+.help-step-content h3, .help-docs-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+.help-step-content p, .help-docs-card p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.help-step-content ul, .help-step-content ol, .help-docs-card ul, .help-ordered-list {
+  margin-top: 8px;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.6;
+}
+.help-inline-link {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.help-info-card.warn {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #92400e;
+  border-radius: 18px;
+  padding: 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.help-info-card.warn strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.help-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+.help-spec-item {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px;
+}
+.help-spec-item span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.help-spec-item strong {
+  font-size: 14px;
+  color: var(--text);
+}
+.help-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.help-feature-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+.help-feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.help-feature-row strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.help-feature-row p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.help-faq-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.help-faq-item:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+.help-faq-item strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+.help-page-footer {
+  margin-top: 18px;
+}

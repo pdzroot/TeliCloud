@@ -81,6 +81,10 @@ async function fetchProfileWithPhoto(client, phone) {
 export async function sendTelegramCode(phone, customApiId, customApiHash) {
   const creds = await resolveConfig(customApiId, customApiHash);
   const { TelegramClient, StringSession } = await loadGramJS();
+  if (activeClient) {
+    try { await activeClient.disconnect(); } catch (_) {}
+    activeClient = null;
+  }
   const client = new TelegramClient(new StringSession(''), creds.apiId, creds.apiHash, {
     connectionRetries: 3,
     useWSS: true,
@@ -203,7 +207,30 @@ export async function downloadThumbnail(msgId) {
   }
 }
 
-export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream', onProgress) {
+const previewCache = new Map();
+
+function guessMimeType(fileName = '', mimeType = '') {
+  if (mimeType && mimeType !== 'application/octet-stream') return mimeType;
+  const lower = String(fileName).toLowerCase();
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.mp4') || lower.endsWith('.m4v')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  if (lower.endsWith('.mov')) return 'video/quicktime';
+  if (lower.endsWith('.mkv')) return 'video/x-matroska';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.apk')) return 'application/vnd.android.package-archive';
+  return mimeType || 'application/octet-stream';
+}
+
+export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream', onProgress, fileName = '') {
+  const cached = previewCache.get(msgId);
+  if (cached) {
+    if (onProgress) onProgress(100);
+    return cached;
+  }
   const client = await getClient();
   const messages = await client.getMessages('me', { ids: [msgId] });
   const msg = messages?.[0];
@@ -218,8 +245,11 @@ export async function downloadSavedMessage(msgId, mimeType = 'application/octet-
     },
   });
   if (!data) throw new Error('Could not download file.');
-  const blob = new Blob([data], { type: mimeType || 'application/octet-stream' });
-  return URL.createObjectURL(blob);
+  const resolvedMime = guessMimeType(fileName, mimeType || msg.document?.mimeType || msg.media?.document?.mimeType || '');
+  const blob = new Blob([data], { type: resolvedMime });
+  const url = URL.createObjectURL(blob);
+  previewCache.set(msgId, url);
+  return url;
 }
 
 export async function listSavedMessages(limit = 25) {

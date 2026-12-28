@@ -17,6 +17,8 @@ import {
   refreshProfile,
   logoutTelegram,
 } from './telegram';
+import PdfViewer from './PdfViewer';
+import HelpPage from './HelpPage';
 
 const COUNTRIES = [
   { code: '+91', label: '🇮🇳 +91' },
@@ -72,6 +74,9 @@ export default function App() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [showExpired, setShowExpired] = useState(false);
+  const [toast, setToast] = useState('');
+  const toastTimerRef = useRef(null);
+  const stateRef = useRef({});
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem('telicloud_profile');
@@ -80,6 +85,74 @@ export default function App() {
       return null;
     }
   });
+
+  const showToast = (msg) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), 2000);
+  };
+
+  stateRef.current = {
+    profile,
+    helpModal,
+    step,
+    preview,
+    drawerOpen,
+    showExpired,
+    showPin,
+    tab,
+  };
+
+  useEffect(() => {
+    // Seed a guard history entry so pressing hardware Back never exits immediately
+    try {
+      window.history.pushState({ telicloud: 'root' }, '');
+    } catch (_) {}
+
+    const handlePopState = () => {
+      const s = stateRef.current;
+
+      // Always keep a guard state so back keeps working like a native app
+      try {
+        window.history.pushState({ telicloud: 'guard' }, '');
+      } catch (_) {}
+
+      if (!s.profile) {
+        if (s.helpModal) {
+          setHelpModal(null);
+        } else if (s.step === 3) {
+          setStep(2);
+          setError('');
+        } else if (s.step === 2) {
+          setStep(1);
+          setError('');
+        }
+        return;
+      }
+
+      if (s.preview) {
+        setPreview(null);
+      } else if (s.drawerOpen) {
+        setDrawerOpen(false);
+      } else if (s.showExpired) {
+        setShowExpired(false);
+      } else if (s.showPin) {
+        setShowPin(false);
+      } else if (['photos', 'videos', 'documents', 'backups'].includes(s.tab)) {
+        setTab('files');
+      } else if (s.tab !== 'home') {
+        setTab('home');
+      } else {
+        showToast('You are on Home');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const fullPhone = `${countryCode}${phoneNumber.replace(/\D/g, '')}`;
   const maskedPhone = fullPhone.length > 6
@@ -156,6 +229,10 @@ export default function App() {
         localStorage.setItem('telicloud_phone', fullPhone);
         localStorage.setItem('telicloud_profile', JSON.stringify(res.profile));
         setProfile(res.profile);
+        setStep(1);
+        setOtp('');
+        setPassword('');
+        setError('');
         loadFilesAndProfile();
       }
     } catch (e) {
@@ -210,9 +287,14 @@ export default function App() {
   const openFilePreview = async (file) => {
     setPreview({ file, url: '', loading: true, pct: 0, error: '' });
     try {
-      const url = await downloadSavedMessage(file.id, file.type, (pct) => {
-        setPreview((prev) => (prev && prev.file.id === file.id ? { ...prev, pct } : prev));
-      });
+      const url = await downloadSavedMessage(
+        file.id,
+        file.type,
+        (pct) => {
+          setPreview((prev) => (prev && prev.file.id === file.id ? { ...prev, pct } : prev));
+        },
+        file.name
+      );
       setPreview({ file, url, loading: false, pct: 100, error: '' });
     } catch (err) {
       setPreview({
@@ -231,12 +313,10 @@ export default function App() {
     const idx = photos.findIndex((f) => f.id === preview.file.id);
     if (idx === -1 || photos.length < 2) return;
     const nextIdx = (idx + dir + photos.length) % photos.length;
-    if (preview.url) URL.revokeObjectURL(preview.url);
     openFilePreview(photos[nextIdx]);
   };
 
   const closePreview = () => {
-    if (preview?.url) URL.revokeObjectURL(preview.url);
     setPreview(null);
   };
 
@@ -369,23 +449,47 @@ export default function App() {
 
           {step === 2 && (
             <>
-              <div className="phone-pill">Verification code sent to {maskedPhone}</div>
+              <div className="otp-header-row">
+                <button
+                  className="otp-back-btn"
+                  type="button"
+                  aria-label="Back"
+                  onClick={() => { setStep(1); setOtp(''); setError(''); }}
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <div className="phone-pill" style={{ marginBottom: 0, flex: 1 }}>
+                  Code sent to {maskedPhone}
+                </div>
+              </div>
               <label className="field-label">Verification Code</label>
               <input
-                className="input"
+                className="input otp-input"
                 type="text"
                 inputMode="numeric"
-                maxLength={6}
-                placeholder="Enter 5-digit code"
+                autoComplete="one-time-code"
+                autoFocus
+                maxLength={5}
+                placeholder="• • • • •"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setOtp(val);
+                  if (error) setError('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !busy) handleVerifyOtp();
+                }}
               />
+              <p className="helper" style={{ textAlign: 'center' }}>
+                Enter the 5-digit OTP received in your Telegram app.
+              </p>
               {error && <div className="alert-error">{error}</div>}
               <button className="btn-primary" disabled={busy} onClick={handleVerifyOtp}>
                 {busy ? 'Verifying...' : 'Verify Code'}
               </button>
               <div className="link-row">
-                <button className="link-btn muted" onClick={() => { setStep(1); setError(''); }}>
+                <button className="link-btn muted" onClick={() => { setStep(1); setOtp(''); setError(''); }}>
                   ← Change Number
                 </button>
                 <button className="link-btn" disabled={busy} onClick={handleSendOtp}>Resend Code</button>
@@ -395,14 +499,30 @@ export default function App() {
 
           {step === 3 && (
             <>
-              <div className="phone-pill">Two-step verification • {maskedPhone}</div>
+              <div className="otp-header-row">
+                <button
+                  className="otp-back-btn"
+                  type="button"
+                  aria-label="Back"
+                  onClick={() => { setStep(2); setError(''); }}
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <div className="phone-pill" style={{ marginBottom: 0, flex: 1 }}>
+                  Two-step verification • {maskedPhone}
+                </div>
+              </div>
               <label className="field-label">Password</label>
               <input
                 className="input"
                 type="password"
+                autoFocus
                 placeholder="Enter your 2FA password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !busy) handleVerify2FA();
+                }}
               />
               {error && <div className="alert-error">{error}</div>}
               <button className="btn-primary" disabled={busy} onClick={handleVerify2FA}>
@@ -413,31 +533,11 @@ export default function App() {
         </div>
 
         {helpModal && (
-          <div className="drawer-backdrop" style={{ alignItems: 'center', justifyContent: 'center', padding: 18 }} onClick={() => setHelpModal(null)}>
-            <div className="card" onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h3 style={{ fontSize: 16 }}>
-                  {helpModal === 'setup' ? 'How to Setup TeliCloud' : 'Documentation'}
-                </h3>
-                <button className="icon-btn" onClick={() => setHelpModal(null)}><X size={17} /></button>
-              </div>
-              {helpModal === 'setup' ? (
-                <div className="helper" style={{ fontSize: 13, lineHeight: 1.6 }}>
-                  <p><strong>1.</strong> Select your country code and enter your Telegram phone number.</p>
-                  <p><strong>2.</strong> Tap <strong>Continue</strong> and enter the 5-digit OTP sent inside Telegram.</p>
-                  <p><strong>3.</strong> If 2FA is enabled, enter your Telegram password.</p>
-                  <p><strong>4.</strong> All uploads are saved directly to your Telegram <strong>Saved Messages</strong>.</p>
-                </div>
-              ) : (
-                <div className="helper" style={{ fontSize: 13, lineHeight: 1.6 }}>
-                  <p>• <strong>Unlimited Cloud:</strong> Store photos, videos, PDFs, APKs, and archives up to 2 GB per file (4 GB with Premium).</p>
-                  <p>• <strong>Private & Local:</strong> Your session stays on this device only.</p>
-                  <p>• <strong>Direct Viewers:</strong> Open photos, videos, and PDFs directly inside TeliCloud.</p>
-                </div>
-              )}
-              <button className="btn-primary" onClick={() => setHelpModal(null)}>Got it</button>
-            </div>
-          </div>
+          <HelpPage
+            mode={helpModal}
+            onBack={() => setHelpModal(null)}
+            onSwitch={(m) => setHelpModal(m)}
+          />
         )}
       </div>
     );
@@ -975,6 +1075,13 @@ export default function App() {
             <div className="modal-body">
               {preview.loading ? (
                 <div style={{ textAlign: 'center', color: '#cbd5e1', width: '80%', maxWidth: 300 }}>
+                  {thumbs[preview.file.id] && (preview.file.type?.startsWith('image/') || preview.file.type?.startsWith('video/')) && (
+                    <img
+                      src={thumbs[preview.file.id]}
+                      alt={preview.file.name}
+                      style={{ maxWidth: '100%', maxHeight: '40dvh', borderRadius: 12, marginBottom: 14, opacity: 0.75 }}
+                    />
+                  )}
                   <div className="viewer-spinner" />
                   <p style={{ fontSize: 14, fontWeight: 600 }}>
                     {preview.pct > 0 ? `Loading ${preview.pct}%` : 'Connecting to Saved Messages...'}
@@ -991,7 +1098,14 @@ export default function App() {
               ) : preview.file.type?.startsWith('image/') ? (
                 <img src={preview.url} alt={preview.file.name} />
               ) : preview.file.type?.startsWith('video/') ? (
-                <video src={preview.url} controls playsInline autoPlay />
+                <video
+                  src={preview.url}
+                  poster={thumbs[preview.file.id] || undefined}
+                  controls
+                  playsInline
+                  preload="auto"
+                  autoPlay
+                />
               ) : preview.file.name.toLowerCase().endsWith('.apk') || preview.file.type === 'application/vnd.android.package-archive' ? (
                 <div className="apk-preview">
                   <div className="apk-icon-circle"><Package size={36} /></div>
@@ -1003,7 +1117,7 @@ export default function App() {
                   </p>
                 </div>
               ) : preview.file.type === 'application/pdf' || preview.file.name.toLowerCase().endsWith('.pdf') ? (
-                <iframe src={preview.url} title={preview.file.name} />
+                <PdfViewer url={preview.url} fileName={preview.file.name} />
               ) : (
                 <div className="apk-preview">
                   <div className="apk-icon-circle" style={{ background: 'rgba(26,130,247,0.12)', color: '#1a82f7' }}>
@@ -1040,6 +1154,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {toast && <div className="app-toast">{toast}</div>}
     </div>
   );
 }
