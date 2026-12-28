@@ -525,6 +525,154 @@ html, body {
   to { transform: rotate(360deg); }
 }
 
+/* Login Help Divider & Pill Buttons */
+.help-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+}
+.help-divider::before, .help-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.help-pill {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 99px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+/* 6-Digit Master PIN Keypad */
+.pin-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  background: #ffffff;
+  text-align: center;
+}
+.pin-dots {
+  display: flex;
+  gap: 14px;
+  margin: 22px 0;
+}
+.pin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  transition: background 0.15s, transform 0.15s;
+}
+.pin-dot.filled {
+  background: var(--primary);
+  transform: scale(1.15);
+}
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 14px 24px;
+  margin: 18px 0 22px;
+}
+.pin-key {
+  height: 58px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 600;
+  border-radius: 16px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.pin-key:active { background: var(--surface-soft); }
+
+/* Session Expired / Logout Card */
+.expired-shell {
+  min-height: 100dvh;
+  background: #141821;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.expired-card {
+  width: 100%;
+  max-width: 420px;
+  background: #1c2434;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 26px;
+  padding: 28px 22px;
+  text-align: center;
+  color: #f8fafc;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+.expired-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+}
+.expired-chip {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+}
+.expired-warn {
+  margin: 18px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+}
+.btn-danger-full {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 14px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* Real Gallery Photo Grid */
 .gallery-grid {
   display: grid;

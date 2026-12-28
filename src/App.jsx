@@ -3,7 +3,8 @@ import {
   Cloud, Menu, Home, Folder, Image as ImageIcon,
   ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
   LogOut, ShieldCheck, KeyRound, ChevronDown, ChevronUp,
-  RefreshCw, File, X, Download, Package,
+  RefreshCw, File, X, Download, Package, HelpCircle, BookOpen,
+  Lock, Delete, AlertTriangle,
 } from 'lucide-react';
 import {
   sendTelegramCode,
@@ -66,6 +67,11 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [thumbs, setThumbs] = useState({});
+  const [helpModal, setHelpModal] = useState(null);
+  const [showPin, setShowPin] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [showExpired, setShowExpired] = useState(false);
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem('telicloud_profile');
@@ -221,13 +227,39 @@ export default function App() {
     setPreview(null);
   };
 
+  const savedPin = localStorage.getItem('telicloud_pin') || '';
+
+  const handlePinSubmit = () => {
+    setPinError('');
+    if (pinInput.length < 6) {
+      setPinError('Enter all 6 digits.');
+      return;
+    }
+    if (!savedPin) {
+      localStorage.setItem('telicloud_pin', pinInput);
+      setPinInput('');
+      setShowPin(false);
+      return;
+    }
+    if (pinInput === savedPin) {
+      setPinInput('');
+      setShowPin(false);
+    } else {
+      setPinError('Incorrect PIN. Please try again.');
+      setPinInput('');
+    }
+  };
+
   const handleLogout = async () => {
     await logoutTelegram();
     localStorage.removeItem('telicloud_session');
     localStorage.removeItem('telicloud_profile');
     localStorage.removeItem('telicloud_phone');
+    localStorage.removeItem('telicloud_pin');
     setProfile(null);
     setFiles([]);
+    setShowExpired(false);
+    setShowPin(false);
     setStep(1);
     setOtp('');
     setPassword('');
@@ -304,6 +336,16 @@ export default function App() {
               <button className="btn-primary" disabled={busy} onClick={handleSendOtp}>
                 {busy ? 'Sending Code...' : 'Continue'}
               </button>
+
+              <div className="help-divider">NEED HELP?</div>
+              <div className="help-grid">
+                <button className="help-pill" type="button" onClick={() => setHelpModal('setup')}>
+                  <HelpCircle size={15} /> How to Setup
+                </button>
+                <button className="help-pill" type="button" onClick={() => setHelpModal('docs')}>
+                  <BookOpen size={15} color="#1a82f7" /> Documentation
+                </button>
+              </div>
             </>
           )}
 
@@ -351,6 +393,107 @@ export default function App() {
             </>
           )}
         </div>
+
+        {helpModal && (
+          <div className="drawer-backdrop" style={{ alignItems: 'center', justifyContent: 'center', padding: 18 }} onClick={() => setHelpModal(null)}>
+            <div className="card" onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ fontSize: 16 }}>
+                  {helpModal === 'setup' ? 'How to Setup TeliCloud' : 'Documentation'}
+                </h3>
+                <button className="icon-btn" onClick={() => setHelpModal(null)}><X size={17} /></button>
+              </div>
+              {helpModal === 'setup' ? (
+                <div className="helper" style={{ fontSize: 13, lineHeight: 1.6 }}>
+                  <p><strong>1.</strong> Select your country code and enter your Telegram phone number.</p>
+                  <p><strong>2.</strong> Tap <strong>Continue</strong> and enter the 5-digit OTP sent inside Telegram.</p>
+                  <p><strong>3.</strong> If 2FA is enabled, enter your Telegram password.</p>
+                  <p><strong>4.</strong> All uploads are saved directly to your Telegram <strong>Saved Messages</strong>.</p>
+                </div>
+              ) : (
+                <div className="helper" style={{ fontSize: 13, lineHeight: 1.6 }}>
+                  <p>• <strong>Unlimited Cloud:</strong> Store photos, videos, PDFs, APKs, and archives up to 2 GB per file (4 GB with Premium).</p>
+                  <p>• <strong>Private & Local:</strong> Your session stays on this device only.</p>
+                  <p>• <strong>Direct Viewers:</strong> Open photos, videos, and PDFs directly inside TeliCloud.</p>
+                </div>
+              )}
+              <button className="btn-primary" onClick={() => setHelpModal(null)}>Got it</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (showExpired) {
+    return (
+      <div className="expired-shell">
+        <div className="expired-card">
+          <div className="expired-icon"><AlertTriangle size={28} /></div>
+          <span className="expired-chip">SESSION TERMINATED</span>
+          <h2 style={{ fontSize: 21, marginBottom: 8 }}>Telegram Session Expired</h2>
+          <p style={{ fontSize: 13, color: '#94a3b8', lineHeight: 1.5 }}>
+            Your Telegram session will be cleared from this device. Your files remain safe in Telegram Saved Messages.
+          </p>
+          <div className="expired-warn">
+            <strong>Warning:</strong> All cached downloads, thumbnails, and local session keys stored in this browser will be erased permanently upon logout.
+          </div>
+          <button className="btn-danger-full" onClick={handleLogout}>
+            FINAL LOGOUT &amp; CLEAR SESSION →
+          </button>
+          <button
+            className="link-btn"
+            style={{ color: '#94a3b8', marginTop: 14 }}
+            onClick={() => setShowExpired(false)}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (showPin) {
+    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    return (
+      <div className="pin-shell">
+        <Lock size={34} color="#1a82f7" style={{ marginBottom: 12 }} />
+        <h2 style={{ fontSize: 20, letterSpacing: 1.2 }}>
+          {savedPin ? 'ENTER MASTER PIN' : 'CREATE MASTER PIN'}
+        </h2>
+        <p className="helper" style={{ maxWidth: 280 }}>
+          {savedPin
+            ? 'Enter your 6-digit PIN to unlock TeliCloud.'
+            : 'Set a 6-digit PIN to protect your vault on this device.'}
+        </p>
+        <div className="pin-dots">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`pin-dot ${i < pinInput.length ? 'filled' : ''}`} />
+          ))}
+        </div>
+        {pinError && <p className="error-msg" style={{ color: '#dc2626', fontSize: 12 }}>{pinError}</p>}
+        <button className="btn-primary" style={{ maxWidth: 160, marginTop: 6 }} onClick={handlePinSubmit}>
+          {savedPin ? 'UNLOCK ›' : 'SAVE PIN ›'}
+        </button>
+        <div className="pin-pad">
+          {digits.map((d) => (
+            <button
+              key={d}
+              className="pin-key"
+              onClick={() => pinInput.length < 6 && setPinInput(pinInput + d)}
+            >
+              {d}
+            </button>
+          ))}
+          <span />
+          <button className="pin-key" onClick={() => pinInput.length < 6 && setPinInput(pinInput + '0')}>0</button>
+          <button className="pin-key" onClick={() => setPinInput(pinInput.slice(0, -1))} aria-label="Backspace">
+            <Delete size={22} />
+          </button>
+        </div>
+        <button className="link-btn" style={{ color: '#dc2626', fontSize: 12 }} onClick={() => { setShowPin(false); setShowExpired(true); }}>
+          PROCEED TO LOGOUT WITHOUT PIN
+        </button>
       </div>
     );
   }
@@ -616,7 +759,16 @@ export default function App() {
                 Uploads are saved directly to your Telegram Saved Messages.
               </span>
             </div>
-            <button className="btn-primary" style={{ marginTop: 6 }} onClick={handleLogout}>
+            <button className="btn-primary" style={{ marginTop: 6 }} onClick={() => setShowPin(true)}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Lock size={16} /> {savedPin ? 'Lock with Master PIN' : 'Set 6-Digit Master PIN'}
+              </span>
+            </button>
+            <button
+              className="btn-primary"
+              style={{ marginTop: 10, background: '#ef4444', boxShadow: 'none' }}
+              onClick={() => setShowExpired(true)}
+            >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <LogOut size={16} /> Sign Out
               </span>
@@ -691,7 +843,7 @@ export default function App() {
               <RefreshCw size={18} /> Refresh Saved Messages
             </button>
             <div style={{ marginTop: 'auto' }}>
-              <button className="drawer-item" style={{ color: '#dc2626' }} onClick={() => { setDrawerOpen(false); handleLogout(); }}>
+              <button className="drawer-item" style={{ color: '#dc2626' }} onClick={() => { setDrawerOpen(false); setShowExpired(true); }}>
                 <LogOut size={18} /> Sign Out
               </button>
             </div>
