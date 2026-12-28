@@ -237,14 +237,16 @@ export async function downloadSavedMessage(msgId, mimeType = 'application/octet-
   if (!msg || !msg.media) throw new Error('File not found in Saved Messages.');
   const totalSize = Number(msg.document?.size || msg.media?.document?.size || 0);
   const data = await client.downloadMedia(msg, {
+    fileSize: totalSize > 0 ? totalSize : undefined,
     progressCallback: (received, total) => {
       const denom = Number(total || totalSize || 0);
       if (onProgress && denom > 0) {
-        onProgress(Math.min(100, Math.round((Number(received) / denom) * 100)));
+        const pct = Math.min(100, Math.round((Number(received) / denom) * 100));
+        onProgress(pct);
       }
     },
   });
-  if (!data) throw new Error('Could not download file.');
+  if (!data || data.length === 0) throw new Error('Could not load this file. Please try again.');
   const resolvedMime = guessMimeType(fileName, mimeType || msg.document?.mimeType || msg.media?.document?.mimeType || '');
   const blob = new Blob([data], { type: resolvedMime });
   const url = URL.createObjectURL(blob);

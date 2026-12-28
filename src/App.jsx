@@ -1215,12 +1215,17 @@ export default function App() {
                   <div style={{ position: 'absolute', textAlign: 'center', color: '#fff', width: '72%', maxWidth: 260 }}>
                     <div className="viewer-spinner" />
                     <div className="progress-track" style={{ background: 'rgba(255,255,255,0.2)', height: 5 }}>
-                      <div className="progress-fill" style={{ width: `${preview.pct || 8}%` }} />
+                      <div className="progress-fill" style={{ width: `${Math.max(6, preview.pct)}%` }} />
                     </div>
+                    {preview.pct > 0 && (
+                      <p style={{ fontSize: 12, marginTop: 8, opacity: 0.9, fontWeight: 700 }}>{preview.pct}%</p>
+                    )}
                   </div>
                 </div>
               ) : preview.error ? (
-                <p style={{ color: '#fca5a5', fontSize: 14 }}>{preview.error}</p>
+                <div className="apk-preview" style={{ maxWidth: 320 }}>
+                  <p style={{ color: '#dc2626', fontSize: 14, fontWeight: 600 }}>{preview.error}</p>
+                </div>
               ) : preview.file.type?.startsWith('image/') ? (
                 <img src={preview.url} alt={preview.file.name} />
               ) : preview.file.type?.startsWith('video/') ? (
@@ -1229,8 +1234,9 @@ export default function App() {
                   poster={thumbs[preview.file.id] || undefined}
                   controls
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   autoPlay
+                  onError={() => setPreview((prev) => (prev ? { ...prev, error: 'This video format cannot play in the built-in player. Tap Download below to open it.' } : prev))}
                 />
               ) : preview.file.name.toLowerCase().endsWith('.apk') || preview.file.type === 'application/vnd.android.package-archive' ? (
                 <div className="apk-preview">
