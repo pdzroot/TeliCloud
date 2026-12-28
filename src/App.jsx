@@ -1,9 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Cloud, Menu, Search, User, Home, Folder, Image as ImageIcon,
-  ArrowUpRight, Settings, Plus, KeyRound, ChevronDown, ChevronUp,
-  Video, FileText, HardDrive, LogOut, ShieldCheck,
+  Cloud, Menu, Search, Home, Folder, Image as ImageIcon,
+  ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
+  LogOut, ShieldCheck,
 } from 'lucide-react';
+
+const COUNTRIES = [
+  { code: '+91', label: '🇮🇳 +91' },
+  { code: '+1', label: '🇺🇸 +1' },
+  { code: '+44', label: '🇬🇧 +44' },
+  { code: '+971', label: '🇦🇪 +971' },
+  { code: '+92', label: '🇵🇰 +92' },
+  { code: '+880', label: '🇧🇩 +880' },
+  { code: '+62', label: '🇮🇩 +62' },
+  { code: '+7', label: '🇷🇺 +7' },
+];
 
 const FOLDERS = [
   { name: 'Photos', icon: ImageIcon, color: '#1a82f7' },
@@ -13,126 +24,95 @@ const FOLDERS = [
 ];
 
 export default function App() {
-  const [phone, setPhone] = useState(() => localStorage.getItem('telicloud_phone') || '');
-  const [loggedIn, setLoggedIn] = useState(() => localStorage.getItem('telicloud_logged_in') === '1');
+  const [countryCode, setCountryCode] = useState('+91');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [apiId, setApiId] = useState('');
-  const [apiHash, setApiHash] = useState('');
   const [error, setError] = useState('');
   const [tab, setTab] = useState('home');
-  const [config, setConfig] = useState({ configured: false });
+  const [profile, setProfile] = useState(() => {
+    try {
+      const saved = localStorage.getItem('telicloud_profile');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
-  useEffect(() => {
-    fetch('/api/config')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setConfig(d); })
-      .catch(() => {});
-  }, []);
+  const fullPhone = `${countryCode}${phoneNumber.replace(/\D/g, '')}`;
+  const maskedPhone = fullPhone.length > 6
+    ? `${fullPhone.slice(0, 3)}••••••${fullPhone.slice(-4)}`
+    : fullPhone;
 
-  const maskedPhone = phone.length > 6
-    ? `${phone.slice(0, 3)}••••••${phone.slice(-4)}`
-    : phone;
-
-  const handleConnect = () => {
+  const handleSendOtp = () => {
     setError('');
-    if (phone.trim().length < 8) {
-      setError('Enter a valid phone number with country code.');
+    const digits = phoneNumber.replace(/\D/g, '');
+    if (digits.length < 7 || digits.length > 12) {
+      setError('Please enter a valid mobile number.');
       return;
     }
-    const hasCreds = config.configured || (apiId.trim() && apiHash.trim());
-    if (!hasCreds) {
-      setError('Add TG_API_ID & TG_API_HASH in Cloudflare Environment Variables or under Custom API Credentials.');
-      return;
-    }
-    setStep(2);
+    setError('Official Telegram OTP verification is not connected yet. Connect the MTProto auth service to receive real codes.');
   };
 
   const handleVerifyOtp = () => {
     setError('');
-    if (otp.trim().length < 5) {
-      setError('Enter the 5-digit verification code sent to your Telegram app.');
+    const code = otp.replace(/\D/g, '');
+    if (code.length < 5) {
+      setError('Please enter the 5-digit verification code sent by Telegram.');
       return;
     }
-    setStep(3);
+    setError('Invalid or unverified code. Real Telegram server verification is required.');
   };
 
-  const finishLogin = () => {
-    localStorage.setItem('telicloud_phone', phone.trim());
-    localStorage.setItem('telicloud_logged_in', '1');
-    setLoggedIn(true);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('telicloud_logged_in');
-    setLoggedIn(false);
+  const handleLogout = () => {
+    localStorage.removeItem('telicloud_profile');
+    setProfile(null);
     setStep(1);
     setOtp('');
     setPassword('');
+    setError('');
   };
 
-  if (!loggedIn) {
+  if (!profile) {
     return (
       <div className="login-shell">
         <div className="brand-hero">
           <div className="brand-logo"><Cloud size={32} /></div>
           <h1>Teli<span>Cloud</span></h1>
-          <p>Unlimited Cloud Storage via Telegram</p>
+          <p>Private Cloud Storage</p>
         </div>
 
         <div className="card">
           {step === 1 && (
             <>
-              <label className="field-label">Telegram Phone Number</label>
-              <input
-                className="input"
-                type="tel"
-                placeholder="+91 98765 43210 (with country code)"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-              <p className="helper">We will send an official Telegram verification code to this account.</p>
+              <label className="field-label">Phone Number</label>
+              <div className="phone-group">
+                <select
+                  className="country-select"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  aria-label="Country code"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+                <input
+                  className="input"
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="98765 43210"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value.replace(/[^\d\s]/g, ''))}
+                />
+              </div>
+              <p className="helper">
+                An official verification code will be sent directly to your Telegram app.
+              </p>
 
-              <button className="accordion-btn" onClick={() => setShowAdvanced(!showAdvanced)}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <KeyRound size={15} color="#1a82f7" />
-                  Custom API Credentials (Advanced)
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {config.configured && <span className="badge-ok">Configured</span>}
-                  {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </span>
-              </button>
-
-              {showAdvanced && (
-                <div className="adv-box">
-                  <div className="info-banner">
-                    {config.configured
-                      ? 'Default API credentials are active in the background. Leave blank to use them.'
-                      : 'Enter your API ID & API Hash from my.telegram.org or set them in Cloudflare env variables.'}
-                  </div>
-                  <label className="field-label">Custom API ID</label>
-                  <input
-                    className="input"
-                    style={{ marginBottom: 10 }}
-                    placeholder="Leave blank to use system default"
-                    value={apiId}
-                    onChange={(e) => setApiId(e.target.value)}
-                  />
-                  <label className="field-label">Custom API Hash</label>
-                  <input
-                    className="input"
-                    placeholder="Leave blank to use system default"
-                    value={apiHash}
-                    onChange={(e) => setApiHash(e.target.value)}
-                  />
-                </div>
-              )}
-
-              {error && <p className="error-msg">{error}</p>}
-              <button className="btn-primary" onClick={handleConnect}>Connect to Telegram</button>
+              {error && <div className="alert-error">{error}</div>}
+              <button className="btn-primary" onClick={handleSendOtp}>Continue</button>
             </>
           )}
 
@@ -144,40 +124,43 @@ export default function App() {
                 className="input"
                 type="text"
                 inputMode="numeric"
-                placeholder="12345"
+                maxLength={6}
+                placeholder="Enter 5-digit code"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               />
-              {error && <p className="error-msg">{error}</p>}
+              {error && <div className="alert-error">{error}</div>}
               <button className="btn-primary" onClick={handleVerifyOtp}>Verify Code</button>
               <div className="link-row">
-                <button className="link-btn muted" onClick={() => setStep(1)}>← Change Number</button>
-                <button className="link-btn" onClick={() => setError('Code request refreshed.')}>Resend Code</button>
+                <button className="link-btn muted" onClick={() => { setStep(1); setError(''); }}>
+                  ← Change Number
+                </button>
+                <button className="link-btn" onClick={handleSendOtp}>Resend Code</button>
               </div>
             </>
           )}
 
           {step === 3 && (
             <>
-              <div className="phone-pill">Signed in: {maskedPhone}</div>
-              <label className="field-label">2FA Password (Optional)</label>
+              <div className="phone-pill">Two-step verification • {maskedPhone}</div>
+              <label className="field-label">Password</label>
               <input
                 className="input"
                 type="password"
-                placeholder="Enter password if enabled"
+                placeholder="Enter your 2FA password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-              <button className="btn-primary" onClick={finishLogin}>Open TeliCloud</button>
-              <div className="link-row" style={{ justifyContent: 'center' }}>
-                <button className="link-btn muted" onClick={finishLogin}>Skip if 2FA is off</button>
-              </div>
+              {error && <div className="alert-error">{error}</div>}
+              <button className="btn-primary" onClick={handleVerifyOtp}>Sign In</button>
             </>
           )}
         </div>
       </div>
     );
   }
+
+  const initials = (profile.name || 'U').slice(0, 2).toUpperCase();
 
   return (
     <div className="app-shell">
@@ -186,12 +169,17 @@ export default function App() {
           <Menu size={19} />
         </button>
         <div className="topbar-title">TELI<span>CLOUD</span></div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button className="icon-btn" onClick={() => setTab('files')} aria-label="Search">
             <Search size={18} />
           </button>
-          <button className="icon-btn" onClick={logout} aria-label="Logout" title="Logout">
-            <LogOut size={17} />
+          <button
+            className="avatar-btn"
+            onClick={() => setTab('settings')}
+            title={profile.name}
+            aria-label="Profile"
+          >
+            {initials}
           </button>
         </div>
       </header>
@@ -204,12 +192,12 @@ export default function App() {
               <p className="overview-sub">TOTAL STORAGE USED</p>
               <div className="quota-row">0 B <span>/ Unlimited Cloud</span></div>
               <p className="helper" style={{ textAlign: 'left' }}>
-                Private Telegram channel storage (2.0 GB max/file, 4.0 GB with Premium).
+                Private cloud storage synced with your account.
               </p>
 
               <div className="ring-wrap">
                 <svg width="148" height="148" viewBox="0 0 148 148">
-                  <circle cx="74" cy="74" r="60" fill="none" stroke="#e9eef6" strokeWidth="12" />
+                  <circle cx="74" cy="74" r="60" fill="none" stroke="rgba(15,23,42,0.08)" strokeWidth="12" />
                   <circle
                     cx="74" cy="74" r="60" fill="none" stroke="#1a82f7" strokeWidth="12"
                     strokeDasharray="377" strokeDashoffset="370" strokeLinecap="round"
@@ -230,7 +218,7 @@ export default function App() {
 
             <div className="empty-card">
               <p>No files uploaded yet</p>
-              <p className="helper">Tap the + button below to upload photos, videos, or documents.</p>
+              <p className="helper">Tap the + button to upload photos, videos, or documents.</p>
             </div>
           </>
         )}
@@ -254,7 +242,7 @@ export default function App() {
           <div className="empty-card" style={{ marginTop: 10 }}>
             <ImageIcon size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
             <p>Your gallery is empty</p>
-            <p className="helper">Uploaded photos and videos will appear here for viewing & editing.</p>
+            <p className="helper">Uploaded photos and videos will appear here.</p>
           </div>
         )}
 
@@ -268,21 +256,21 @@ export default function App() {
 
         {tab === 'settings' && (
           <div className="card" style={{ maxWidth: '100%', marginTop: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <ShieldCheck size={20} color="#059669" />
-              <h3 style={{ fontSize: 16 }}>TeliCloud Configuration</h3>
+            <div className="profile-card">
+              <div className="profile-avatar-lg">{initials}</div>
+              <div>
+                <h3 style={{ fontSize: 17 }}>{profile.name}</h3>
+                <p className="helper" style={{ marginTop: 2 }}>ID: {profile.id}</p>
+                <p className="helper" style={{ marginTop: 1 }}>{profile.phone}</p>
+              </div>
             </div>
-            <div className="info-banner">
-              {config.configured
-                ? 'TG_API_ID and TG_API_HASH are active in Cloudflare Environment Variables.'
-                : 'Set TG_API_ID and TG_API_HASH in Cloudflare Pages → Settings → Environment variables.'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <ShieldCheck size={18} color="#059669" />
+              <span className="helper" style={{ margin: 0 }}>Your session stays privately on this device.</span>
             </div>
-            <p className="helper" style={{ marginBottom: 14 }}>
-              Account: <strong>{maskedPhone}</strong> • Package: com.telicloud.android
-            </p>
-            <button className="btn-primary" style={{ marginTop: 6 }} onClick={logout}>
+            <button className="btn-primary" style={{ marginTop: 6 }} onClick={handleLogout}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <User size={16} /> Sign Out
+                <LogOut size={16} /> Sign Out
               </span>
             </button>
           </div>
