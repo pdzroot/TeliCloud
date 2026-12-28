@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Cloud, Menu, Search, Home, Folder, Image as ImageIcon,
+  Cloud, Menu, Home, Folder, Image as ImageIcon,
   ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
   LogOut, ShieldCheck, KeyRound, ChevronDown, ChevronUp,
-  RefreshCw, File,
+  RefreshCw, File, X, Download,
 } from 'lucide-react';
 import {
   sendTelegramCode,
   verifyTelegramCode,
   verifyTelegram2FA,
   uploadToSavedMessages,
+  downloadSavedMessage,
   listSavedMessages,
   refreshProfile,
   logoutTelegram,
@@ -61,6 +62,8 @@ export default function App() {
   const [files, setFiles] = useState([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [uploadState, setUploadState] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [preview, setPreview] = useState(null);
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem('telicloud_profile');
@@ -178,6 +181,26 @@ export default function App() {
         error: err?.message || 'Upload failed. Please try again.',
       });
     }
+  };
+
+  const openFilePreview = async (file) => {
+    setPreview({ file, url: '', loading: true, error: '' });
+    try {
+      const url = await downloadSavedMessage(file.id, file.type);
+      setPreview({ file, url, loading: false, error: '' });
+    } catch (err) {
+      setPreview({
+        file,
+        url: '',
+        loading: false,
+        error: err?.message || 'Unable to open file preview.',
+      });
+    }
+  };
+
+  const closePreview = () => {
+    if (preview?.url) URL.revokeObjectURL(preview.url);
+    setPreview(null);
   };
 
   const handleLogout = async () => {
@@ -327,7 +350,7 @@ export default function App() {
       />
 
       <header className="topbar-pill">
-        <button className="icon-btn" onClick={() => setTab('settings')} aria-label="Menu">
+        <button className="icon-btn" onClick={() => setDrawerOpen(true)} aria-label="Menu">
           <Menu size={19} />
         </button>
         <div className="topbar-title">TELI<span>CLOUD</span></div>
@@ -382,7 +405,12 @@ export default function App() {
               </div>
             ) : (
               files.slice(0, 6).map((f) => (
-                <div className="file-row" key={f.id}>
+                <div
+                  className="file-row"
+                  key={f.id}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => openFilePreview(f)}
+                >
                   <div className="file-icon"><File size={19} /></div>
                   <div className="file-meta">
                     <strong>{f.name}</strong>
@@ -407,7 +435,12 @@ export default function App() {
               ))}
             </div>
             {files.map((f) => (
-              <div className="file-row" key={f.id}>
+              <div
+                className="file-row"
+                key={f.id}
+                style={{ cursor: 'pointer' }}
+                onClick={() => openFilePreview(f)}
+              >
                 <div className="file-icon"><File size={19} /></div>
                 <div className="file-meta">
                   <strong>{f.name}</strong>
@@ -507,6 +540,90 @@ export default function App() {
           <Settings size={19} /> SETTINGS
         </button>
       </nav>
+
+      {drawerOpen && (
+        <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)}>
+          <aside className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="profile-card">
+              <div className="profile-avatar-lg">
+                {profile.photoUrl ? <img src={profile.photoUrl} alt={profile.name} /> : initials}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: 'block', fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {profile.name}
+                </strong>
+                <small style={{ color: '#64748b', fontSize: 12 }}>ID: {profile.id}</small>
+              </div>
+            </div>
+            <button className={`drawer-item ${tab === 'home' ? 'active' : ''}`} onClick={() => { setTab('home'); setDrawerOpen(false); }}>
+              <Home size={18} /> Home
+            </button>
+            <button className={`drawer-item ${tab === 'files' ? 'active' : ''}`} onClick={() => { setTab('files'); setDrawerOpen(false); }}>
+              <Folder size={18} /> All Files
+            </button>
+            <button className={`drawer-item ${tab === 'gallery' ? 'active' : ''}`} onClick={() => { setTab('gallery'); setDrawerOpen(false); }}>
+              <ImageIcon size={18} /> Gallery
+            </button>
+            <button className={`drawer-item ${tab === 'transfers' ? 'active' : ''}`} onClick={() => { setTab('transfers'); setDrawerOpen(false); }}>
+              <ArrowUpRight size={18} /> Transfers & Upload
+            </button>
+            <button className={`drawer-item ${tab === 'settings' ? 'active' : ''}`} onClick={() => { setTab('settings'); setDrawerOpen(false); }}>
+              <Settings size={18} /> Settings
+            </button>
+            <button className="drawer-item" onClick={() => { loadFilesAndProfile(); setDrawerOpen(false); }}>
+              <RefreshCw size={18} /> Refresh Saved Messages
+            </button>
+            <div style={{ marginTop: 'auto' }}>
+              <button className="drawer-item" style={{ color: '#dc2626' }} onClick={() => { setDrawerOpen(false); handleLogout(); }}>
+                <LogOut size={18} /> Sign Out
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {preview && (
+        <div className="modal-backdrop" onClick={closePreview}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <strong>{preview.file.name}</strong>
+              <button className="icon-btn" onClick={closePreview} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              {preview.loading ? (
+                <p style={{ color: '#fff', fontSize: 14 }}>Loading preview from Saved Messages...</p>
+              ) : preview.error ? (
+                <p style={{ color: '#fca5a5', fontSize: 14 }}>{preview.error}</p>
+              ) : preview.file.type?.startsWith('image/') ? (
+                <img src={preview.url} alt={preview.file.name} />
+              ) : preview.file.type?.startsWith('video/') ? (
+                <video src={preview.url} controls playsInline autoPlay />
+              ) : preview.file.type === 'application/pdf' || preview.file.name.toLowerCase().endsWith('.pdf') ? (
+                <iframe src={preview.url} title={preview.file.name} />
+              ) : (
+                <div style={{ textAlign: 'center', color: '#fff' }}>
+                  <File size={46} style={{ marginBottom: 10, opacity: 0.85 }} />
+                  <p style={{ fontSize: 14 }}>Tap Download to open this file.</p>
+                </div>
+              )}
+            </div>
+            <div className="modal-foot">
+              {preview.url && (
+                <a
+                  href={preview.url}
+                  download={preview.file.name}
+                  className="btn-primary"
+                  style={{ width: 'auto', margin: 0, padding: '10px 18px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+                >
+                  <Download size={16} /> Download
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

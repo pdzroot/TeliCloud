@@ -395,3 +395,110 @@ html, body {
   cursor: pointer;
 }
 .nav-pill-btn.active { background: var(--surface-soft); color: var(--primary); }
+
+/* Slide-out Side Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+  display: flex;
+}
+.drawer-panel {
+  width: 280px;
+  max-width: 82vw;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(22px);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 12px 0 36px rgba(15, 23, 42, 0.14);
+}
+.drawer-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+.drawer-item.active, .drawer-item:hover {
+  background: var(--surface-soft);
+  color: var(--primary);
+}
+
+/* In-App File Preview Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-card {
+  width: 100%;
+  max-width: 720px;
+  max-height: 88dvh;
+  background: #fff;
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.modal-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.modal-head strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modal-body {
+  flex: 1;
+  overflow: auto;
+  padding: 14px;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+}
+.modal-body img, .modal-body video {
+  max-width: 100%;
+  max-height: 68dvh;
+  border-radius: 12px;
+}
+.modal-body iframe {
+  width: 100%;
+  height: 66dvh;
+  border: none;
+  background: #fff;
+  border-radius: 10px;
+}
+.modal-foot {
+  padding: 12px 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--border-subtle);
+}

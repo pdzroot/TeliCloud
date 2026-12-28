@@ -129,8 +129,17 @@ export async function verifyTelegram2FA(password) {
 
 export async function uploadToSavedMessages(file, onProgress) {
   const client = await getClient();
+  const { Buffer } = await loadGramJS();
+  const { CustomFile } = await import('telegram/client/uploads');
+  const arrayBuffer = await file.arrayBuffer();
+  const customFile = new CustomFile(
+    file.name,
+    file.size,
+    '',
+    Buffer.from(arrayBuffer)
+  );
   const result = await client.sendFile('me', {
-    file,
+    file: customFile,
     caption: file.name,
     forceDocument: !file.type.startsWith('image/') && !file.type.startsWith('video/'),
     progressCallback: (progress) => {
@@ -144,6 +153,17 @@ export async function uploadToSavedMessages(file, onProgress) {
     type: file.type || 'application/octet-stream',
     date: new Date().toLocaleDateString(),
   };
+}
+
+export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream') {
+  const client = await getClient();
+  const messages = await client.getMessages('me', { ids: [msgId] });
+  const msg = messages?.[0];
+  if (!msg || !msg.media) throw new Error('File not found in Saved Messages.');
+  const data = await client.downloadMedia(msg, {});
+  if (!data) throw new Error('Could not download file.');
+  const blob = new Blob([data], { type: mimeType || 'application/octet-stream' });
+  return URL.createObjectURL(blob);
 }
 
 export async function listSavedMessages(limit = 25) {
