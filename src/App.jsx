@@ -558,11 +558,11 @@ export default function App() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus
-                maxLength={5}
-                placeholder="• • • • •"
+                maxLength={6}
+                placeholder="• • • • • •"
                 value={otp}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '');
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 6);
                   setOtp(val);
                   if (error) setError('');
                 }}
@@ -571,17 +571,17 @@ export default function App() {
                 }}
               />
               <p className="helper" style={{ textAlign: 'center' }}>
-                Enter the 5-digit OTP received in your Telegram app.
+                Enter the 5 or 6 digit OTP received in your Telegram app.
               </p>
               {error && <div className="alert-error">{error}</div>}
               <button className="btn-primary" disabled={busy} onClick={handleVerifyOtp}>
                 {busy ? 'Verifying...' : 'Verify Code'}
               </button>
               <div className="link-row">
-                <button className="link-btn muted" onClick={() => { setStep(1); setOtp(''); setError(''); }}>
-                  ← Change Number
-                </button>
                 <button className="link-btn" disabled={busy} onClick={handleSendOtp}>Resend Code</button>
+                <button className="link-btn muted" onClick={() => setHelpModal('docs')}>
+                  Docs
+                </button>
               </div>
             </>
           )}
