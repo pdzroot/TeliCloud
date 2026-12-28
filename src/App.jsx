@@ -225,6 +225,16 @@ export default function App() {
     }
   };
 
+  const stepPhoto = (dir) => {
+    if (!preview) return;
+    const photos = files.filter((f) => f.type?.startsWith('image/'));
+    const idx = photos.findIndex((f) => f.id === preview.file.id);
+    if (idx === -1 || photos.length < 2) return;
+    const nextIdx = (idx + dir + photos.length) % photos.length;
+    if (preview.url) URL.revokeObjectURL(preview.url);
+    openFilePreview(photos[nextIdx]);
+  };
+
   const closePreview = () => {
     if (preview?.url) URL.revokeObjectURL(preview.url);
     setPreview(null);
@@ -592,7 +602,7 @@ export default function App() {
           const docCount = files.filter((f) => !f.type?.startsWith('image/') && !f.type?.startsWith('video/')).length;
           const backupCount = files.filter((f) => /\.(zip|rar|7z|tar|gz|bak)$/i.test(f.name || '')).length;
           const folderCards = [
-            { name: 'Photos', icon: ImageIcon, color: '#1a82f7', count: photoCount, target: 'gallery' },
+            { name: 'Photos', icon: ImageIcon, color: '#1a82f7', count: photoCount, target: 'photos' },
             { name: 'Videos', icon: Video, color: '#7c3aed', count: videoCount, target: 'videos' },
             { name: 'Documents', icon: FileText, color: '#0891b2', count: docCount, target: 'documents' },
             { name: 'Backups', icon: HardDrive, color: '#059669', count: backupCount, target: 'backups' },
@@ -676,6 +686,37 @@ export default function App() {
                   </div>
                 ))}
               </div>
+            </>
+          );
+        })()}
+
+        {tab === 'photos' && (() => {
+          const photoFiles = files.filter((f) => f.type?.startsWith('image/'));
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+                <button className="icon-btn" onClick={() => setTab('files')} aria-label="Back">
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>PHOTOS ({photoFiles.length})</h3>
+              </div>
+              {photoFiles.length === 0 ? (
+                <div className="empty-card">
+                  <ImageIcon size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
+                  <p>No photos yet</p>
+                  <p className="helper">Uploaded photos will appear here.</p>
+                </div>
+              ) : (
+                <div className="gallery-grid">
+                  {photoFiles.map((f) => (
+                    <div className="gallery-tile" key={f.id} onClick={() => openFilePreview(f)} title={f.name}>
+                      {thumbs[f.id]
+                        ? <img src={thumbs[f.id]} alt={f.name} loading="lazy" />
+                        : <ImageIcon size={26} color="#1a82f7" />}
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           );
         })()}
@@ -970,6 +1011,16 @@ export default function App() {
               )}
             </div>
             <div className="modal-foot">
+              {preview.file.type?.startsWith('image/') && files.filter((f) => f.type?.startsWith('image/')).length > 1 && (
+                <div style={{ display: 'flex', gap: 8, marginRight: 'auto' }}>
+                  <button className="icon-btn" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }} onClick={() => stepPhoto(-1)} aria-label="Previous photo">
+                    <ArrowLeft size={18} />
+                  </button>
+                  <button className="icon-btn" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', transform: 'rotate(180deg)' }} onClick={() => stepPhoto(1)} aria-label="Next photo">
+                    <ArrowLeft size={18} />
+                  </button>
+                </div>
+              )}
               {preview.url && (
                 <a
                   href={preview.url}
