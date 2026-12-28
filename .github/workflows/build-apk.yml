@@ -13,20 +13,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: |
+
+      - name: Build Web App & Sync Android
+        run: |
           npm install
           npm run build
           npx cap add android || true
           npx cap sync android
+
+      - name: Set TeliCloud Android App Logo
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          python3 -m pip install pillow --quiet
+          python3 -c "
+          from PIL import Image
+          import os
+          img = Image.open('public/logo.jpg').convert('RGBA')
+          for f, s in {'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}.items():
+              p = f'android/app/src/main/res/{f}'
+              os.makedirs(p, exist_ok=True)
+              img.resize((s,s), Image.LANCZOS).save(f'{p}/ic_launcher.png')
+              img.resize((s,s), Image.LANCZOS).save(f'{p}/ic_launcher_round.png')
+          "
+
+      - name: Build Debug APK (Signed)
+        run: |
           cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - uses: softprops/action-gh-release@v2
+
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0-${{ github.run_number }}
           name: TeliCloud v1.0.0 (Build #${{ github.run_number }})
