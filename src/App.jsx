@@ -3,13 +3,14 @@ import {
   Cloud, Menu, Home, Folder, Image as ImageIcon,
   ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
   LogOut, ShieldCheck, KeyRound, ChevronDown, ChevronUp,
-  RefreshCw, File, X, Download,
+  RefreshCw, File, X, Download, Package,
 } from 'lucide-react';
 import {
   sendTelegramCode,
   verifyTelegramCode,
   verifyTelegram2FA,
   uploadToSavedMessages,
+  downloadThumbnail,
   downloadSavedMessage,
   listSavedMessages,
   refreshProfile,
@@ -64,6 +65,7 @@ export default function App() {
   const [uploadState, setUploadState] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [thumbs, setThumbs] = useState({});
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem('telicloud_profile');
@@ -96,6 +98,22 @@ export default function App() {
   useEffect(() => {
     if (profile) loadFilesAndProfile();
   }, []);
+
+  useEffect(() => {
+    if (tab !== 'gallery' || files.length === 0) return;
+    let cancelled = false;
+    const media = files.filter((f) => f.type?.startsWith('image/') || f.type?.startsWith('video/'));
+    (async () => {
+      for (const f of media) {
+        if (cancelled || thumbs[f.id]) continue;
+        const url = await downloadThumbnail(f.id);
+        if (url && !cancelled) {
+          setThumbs((prev) => ({ ...prev, [f.id]: url }));
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, files]);
 
   const handleSendOtp = async () => {
     setError('');
@@ -469,21 +487,24 @@ export default function App() {
               <div className="section-head" style={{ marginTop: 6 }}>
                 <h3>GALLERY ({mediaFiles.length})</h3>
               </div>
-              <div className="grid-2">
+              <div className="gallery-grid">
                 {mediaFiles.map((f) => (
                   <div
-                    className="folder-tile"
+                    className="gallery-tile"
                     key={f.id}
-                    style={{ cursor: 'pointer' }}
                     onClick={() => openFilePreview(f)}
+                    title={f.name}
                   >
-                    {f.type?.startsWith('video/')
-                      ? <Video size={26} color="#7c3aed" />
-                      : <ImageIcon size={26} color="#1a82f7" />}
-                    <strong style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {f.name}
-                    </strong>
-                    <small>{formatBytes(f.size)}</small>
+                    {thumbs[f.id] ? (
+                      <img src={thumbs[f.id]} alt={f.name} loading="lazy" />
+                    ) : f.type?.startsWith('video/') ? (
+                      <Video size={26} color="#7c3aed" />
+                    ) : (
+                      <ImageIcon size={26} color="#1a82f7" />
+                    )}
+                    {f.type?.startsWith('video/') && (
+                      <span className="gallery-badge"><Video size={10} /> VIDEO</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -696,12 +717,26 @@ export default function App() {
                 <img src={preview.url} alt={preview.file.name} />
               ) : preview.file.type?.startsWith('video/') ? (
                 <video src={preview.url} controls playsInline autoPlay />
+              ) : preview.file.name.toLowerCase().endsWith('.apk') || preview.file.type === 'application/vnd.android.package-archive' ? (
+                <div className="apk-preview">
+                  <div className="apk-icon-circle"><Package size={36} /></div>
+                  <h3 style={{ fontSize: 16, wordBreak: 'break-word' }}>{preview.file.name}</h3>
+                  <p className="helper" style={{ marginTop: 4 }}>{formatBytes(preview.file.size)} {preview.file.date ? `• ${preview.file.date}` : ''}</p>
+                  <span className="apk-chip">Android Package (.APK)</span>
+                  <p className="helper" style={{ marginTop: 12 }}>
+                    Tap <strong>Download &amp; Install</strong> below to save this APK to your device.
+                  </p>
+                </div>
               ) : preview.file.type === 'application/pdf' || preview.file.name.toLowerCase().endsWith('.pdf') ? (
                 <iframe src={preview.url} title={preview.file.name} />
               ) : (
-                <div style={{ textAlign: 'center', color: '#fff' }}>
-                  <File size={46} style={{ marginBottom: 10, opacity: 0.85 }} />
-                  <p style={{ fontSize: 14 }}>Tap Download to open this file.</p>
+                <div className="apk-preview">
+                  <div className="apk-icon-circle" style={{ background: 'rgba(26,130,247,0.12)', color: '#1a82f7' }}>
+                    <File size={34} />
+                  </div>
+                  <h3 style={{ fontSize: 16, wordBreak: 'break-word' }}>{preview.file.name}</h3>
+                  <p className="helper" style={{ marginTop: 4 }}>{formatBytes(preview.file.size)}</p>
+                  <p className="helper" style={{ marginTop: 10 }}>Tap Download below to open this file.</p>
                 </div>
               )}
             </div>

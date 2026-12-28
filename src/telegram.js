@@ -159,6 +159,26 @@ export async function uploadToSavedMessages(file, onProgress) {
   };
 }
 
+const thumbCache = new Map();
+
+export async function downloadThumbnail(msgId) {
+  if (thumbCache.has(msgId)) return thumbCache.get(msgId);
+  const client = await getClient();
+  const messages = await client.getMessages('me', { ids: [msgId] });
+  const msg = messages?.[0];
+  if (!msg || !msg.media) return '';
+  try {
+    const data = await client.downloadMedia(msg, { thumb: 0 });
+    if (!data) return '';
+    const blob = new Blob([data], { type: 'image/jpeg' });
+    const url = URL.createObjectURL(blob);
+    thumbCache.set(msgId, url);
+    return url;
+  } catch (_) {
+    return '';
+  }
+}
+
 export async function downloadSavedMessage(msgId, mimeType = 'application/octet-stream') {
   const client = await getClient();
   const messages = await client.getMessages('me', { ids: [msgId] });
