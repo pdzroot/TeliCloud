@@ -4,6 +4,12 @@ import {
   ArrowUpRight, Settings, Plus, Video, FileText, HardDrive,
   LogOut, ShieldCheck,
 } from 'lucide-react';
+import {
+  sendTelegramCode,
+  verifyTelegramCode,
+  verifyTelegram2FA,
+  logoutTelegram,
+} from './telegram';
 
 const COUNTRIES = [
   { code: '+91', label: '🇮🇳 +91' },
@@ -29,6 +35,7 @@ export default function App() {
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('home');
   const [profile, setProfile] = useState(() => {
@@ -45,27 +52,70 @@ export default function App() {
     ? `${fullPhone.slice(0, 3)}••••••${fullPhone.slice(-4)}`
     : fullPhone;
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
     setError('');
     const digits = phoneNumber.replace(/\D/g, '');
     if (digits.length < 7 || digits.length > 12) {
       setError('Please enter a valid mobile number.');
       return;
     }
-    setError('Official Telegram OTP verification is not connected yet. Connect the MTProto auth service to receive real codes.');
+    setBusy(true);
+    try {
+      await sendTelegramCode(fullPhone);
+      setStep(2);
+    } catch (e) {
+      setError(e?.message || 'Could not send verification code. Please check your number.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     setError('');
     const code = otp.replace(/\D/g, '');
     if (code.length < 5) {
       setError('Please enter the 5-digit verification code sent by Telegram.');
       return;
     }
-    setError('Invalid or unverified code. Real Telegram server verification is required.');
+    setBusy(true);
+    try {
+      const res = await verifyTelegramCode(code);
+      if (res.needsPassword) {
+        setStep(3);
+      } else {
+        localStorage.setItem('telicloud_session', res.session);
+        localStorage.setItem('telicloud_profile', JSON.stringify(res.profile));
+        setProfile(res.profile);
+      }
+    } catch (e) {
+      setError(e?.message || 'Invalid verification code.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleLogout = () => {
+  const handleVerify2FA = async () => {
+    setError('');
+    if (!password) {
+      setError('Please enter your two-step verification password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await verifyTelegram2FA(password);
+      localStorage.setItem('telicloud_session', res.session);
+      localStorage.setItem('telicloud_profile', JSON.stringify(res.profile));
+      setProfile(res.profile);
+    } catch (e) {
+      setError(e?.message || 'Incorrect password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutTelegram();
+    localStorage.removeItem('telicloud_session');
     localStorage.removeItem('telicloud_profile');
     setProfile(null);
     setStep(1);
@@ -112,7 +162,9 @@ export default function App() {
               </p>
 
               {error && <div className="alert-error">{error}</div>}
-              <button className="btn-primary" onClick={handleSendOtp}>Continue</button>
+              <button className="btn-primary" disabled={busy} onClick={handleSendOtp}>
+                {busy ? 'Sending Code...' : 'Continue'}
+              </button>
             </>
           )}
 
@@ -130,12 +182,14 @@ export default function App() {
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               />
               {error && <div className="alert-error">{error}</div>}
-              <button className="btn-primary" onClick={handleVerifyOtp}>Verify Code</button>
+              <button className="btn-primary" disabled={busy} onClick={handleVerifyOtp}>
+                {busy ? 'Verifying...' : 'Verify Code'}
+              </button>
               <div className="link-row">
                 <button className="link-btn muted" onClick={() => { setStep(1); setError(''); }}>
                   ← Change Number
                 </button>
-                <button className="link-btn" onClick={handleSendOtp}>Resend Code</button>
+                <button className="link-btn" disabled={busy} onClick={handleSendOtp}>Resend Code</button>
               </div>
             </>
           )}
@@ -152,7 +206,9 @@ export default function App() {
                 onChange={(e) => setPassword(e.target.value)}
               />
               {error && <div className="alert-error">{error}</div>}
-              <button className="btn-primary" onClick={handleVerifyOtp}>Sign In</button>
+              <button className="btn-primary" disabled={busy} onClick={handleVerify2FA}>
+                {busy ? 'Signing In...' : 'Sign In'}
+              </button>
             </>
           )}
         </div>

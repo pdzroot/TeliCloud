@@ -3,8 +3,8 @@ export async function onRequestGet(context) {
   return new Response(
     JSON.stringify({
       configured: Boolean(TG_API_ID && TG_API_HASH),
-      hasApiId: Boolean(TG_API_ID),
-      hasApiHash: Boolean(TG_API_HASH),
+      apiId: TG_API_ID ? Number(TG_API_ID) : null,
+      apiHash: TG_API_HASH || '',
     }),
     {
       headers: {
