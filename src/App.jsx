@@ -451,51 +451,45 @@ export default function App() {
           </>
         )}
 
-        {tab === 'gallery' && (
-          <>
-            <div className="section-head" style={{ marginTop: 6 }}>
-              <h3>GALLERY</h3>
-              <button className="link-btn" onClick={loadFilesAndProfile}>REFRESH</button>
-            </div>
-            {(() => {
-              const mediaFiles = files.filter(
-                (f) => f.type?.startsWith('image/') || f.type?.startsWith('video/')
-              );
-              if (mediaFiles.length === 0) {
-                return (
-                  <div className="empty-card">
-                    <ImageIcon size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
-                    <p>No photos or videos yet</p>
-                    <p className="helper">Tap Upload to add photos & videos to your Saved Messages.</p>
+        {tab === 'gallery' && (() => {
+          const mediaFiles = files.filter(
+            (f) => f.type?.startsWith('image/') || f.type?.startsWith('video/')
+          );
+          if (mediaFiles.length === 0) {
+            return (
+              <div className="empty-card" style={{ marginTop: 10 }}>
+                <ImageIcon size={34} color="#1a82f7" style={{ marginBottom: 8 }} />
+                <p>Your gallery is empty</p>
+                <p className="helper">Uploaded photos and videos will appear here.</p>
+              </div>
+            );
+          }
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6 }}>
+                <h3>GALLERY ({mediaFiles.length})</h3>
+              </div>
+              <div className="grid-2">
+                {mediaFiles.map((f) => (
+                  <div
+                    className="folder-tile"
+                    key={f.id}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => openFilePreview(f)}
+                  >
+                    {f.type?.startsWith('video/')
+                      ? <Video size={26} color="#7c3aed" />
+                      : <ImageIcon size={26} color="#1a82f7" />}
+                    <strong style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {f.name}
+                    </strong>
+                    <small>{formatBytes(f.size)}</small>
                   </div>
-                );
-              }
-              return (
-                <div className="grid-2">
-                  {mediaFiles.map((f) => {
-                    const isVideo = f.type?.startsWith('video/');
-                    return (
-                      <div
-                        className="folder-tile"
-                        key={f.id}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => openFilePreview(f)}
-                      >
-                        <div className="file-icon" style={{ width: 44, height: 44 }}>
-                          {isVideo ? <Video size={22} /> : <ImageIcon size={22} />}
-                        </div>
-                        <strong style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {f.name}
-                        </strong>
-                        <small>{isVideo ? 'Video' : 'Photo'} • {formatBytes(f.size)}</small>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </>
-        )}
+                ))}
+              </div>
+            </>
+          );
+        })()}
 
         {tab === 'transfers' && (
           <div style={{ marginTop: 8 }}>
@@ -596,14 +590,14 @@ export default function App() {
             <button className={`drawer-item ${tab === 'home' ? 'active' : ''}`} onClick={() => { setTab('home'); setDrawerOpen(false); }}>
               <Home size={18} /> Home
             </button>
+            <button className={`drawer-item ${tab === 'files' ? 'active' : ''}`} onClick={() => { setTab('files'); setDrawerOpen(false); }}>
+              <Folder size={18} /> All Files
+            </button>
             <button className={`drawer-item ${tab === 'gallery' ? 'active' : ''}`} onClick={() => { setTab('gallery'); setDrawerOpen(false); }}>
               <ImageIcon size={18} /> Gallery
             </button>
             <button className={`drawer-item ${tab === 'transfers' ? 'active' : ''}`} onClick={() => { setTab('transfers'); setDrawerOpen(false); }}>
               <ArrowUpRight size={18} /> Upload
-            </button>
-            <button className={`drawer-item ${tab === 'files' ? 'active' : ''}`} onClick={() => { setTab('files'); setDrawerOpen(false); }}>
-              <Folder size={18} /> Files
             </button>
             <button className={`drawer-item ${tab === 'settings' ? 'active' : ''}`} onClick={() => { setTab('settings'); setDrawerOpen(false); }}>
               <Settings size={18} /> Settings
