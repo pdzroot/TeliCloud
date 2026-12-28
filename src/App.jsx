@@ -583,34 +583,56 @@ export default function App() {
           </>
         )}
 
-        {tab === 'files' && (
-          <>
-            <div className="section-head" style={{ marginTop: 6 }}><h3>FOLDERS</h3></div>
-            <div className="grid-2" style={{ marginBottom: 18 }}>
-              {FOLDERS.map(({ name, icon: Icon, color }) => (
-                <div className="folder-tile" key={name}>
-                  <Icon size={22} color={color} />
-                  <strong>{name}</strong>
-                  <small>Saved Messages</small>
-                </div>
-              ))}
-            </div>
-            {files.map((f) => (
-              <div
-                className="file-row"
-                key={f.id}
-                style={{ cursor: 'pointer' }}
-                onClick={() => openFilePreview(f)}
-              >
-                <div className="file-icon"><File size={19} /></div>
-                <div className="file-meta">
-                  <strong>{f.name}</strong>
-                  <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
-                </div>
+        {tab === 'files' && (() => {
+          const photoCount = files.filter((f) => f.type?.startsWith('image/')).length;
+          const videoCount = files.filter((f) => f.type?.startsWith('video/')).length;
+          const docCount = files.filter((f) => !f.type?.startsWith('image/') && !f.type?.startsWith('video/')).length;
+          const backupCount = files.filter((f) => /\.(zip|rar|7z|tar|gz|bak)$/i.test(f.name || '')).length;
+          const folderCards = [
+            { name: 'Photos', icon: ImageIcon, color: '#1a82f7', count: photoCount, target: 'gallery' },
+            { name: 'Videos', icon: Video, color: '#7c3aed', count: videoCount, target: 'videos' },
+            { name: 'Documents', icon: FileText, color: '#0891b2', count: docCount, target: 'documents' },
+            { name: 'Backups', icon: HardDrive, color: '#059669', count: backupCount, target: 'backups' },
+          ];
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6 }}><h3>FOLDERS</h3></div>
+              <div className="grid-2" style={{ marginBottom: 18 }}>
+                {folderCards.map(({ name, icon: Icon, color, count, target }) => (
+                  <div
+                    className="folder-tile"
+                    key={name}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setTab(target)}
+                  >
+                    <Icon size={22} color={color} />
+                    <strong>{name}</strong>
+                    <small>{count} {count === 1 ? 'item' : 'items'}</small>
+                  </div>
+                ))}
               </div>
-            ))}
-          </>
-        )}
+              {files.length > 0 && (
+                <>
+                  <div className="section-head"><h3>ALL FILES ({files.length})</h3></div>
+                  {files.map((f) => (
+                    <div
+                      className="file-row"
+                      key={f.id}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => openFilePreview(f)}
+                    >
+                      <div className="file-icon"><File size={19} /></div>
+                      <div className="file-meta">
+                        <strong>{f.name}</strong>
+                        <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </>
+          );
+        })()}
 
         {tab === 'gallery' && (() => {
           const mediaFiles = files.filter(
@@ -709,6 +731,35 @@ export default function App() {
                   </div>
                 </div>
               ))}
+            </>
+          );
+        })()}
+
+        {tab === 'backups' && (() => {
+          const backupFiles = files.filter((f) => /\.(zip|rar|7z|tar|gz|bak)$/i.test(f.name || ''));
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6 }}>
+                <h3>BACKUPS ({backupFiles.length})</h3>
+                <button className="link-btn" onClick={() => setTab('files')}>← FILES</button>
+              </div>
+              {backupFiles.length === 0 ? (
+                <div className="empty-card">
+                  <HardDrive size={34} color="#059669" style={{ marginBottom: 8 }} />
+                  <p>No backups yet</p>
+                  <p className="helper">Uploaded ZIP, RAR, 7Z, and backup archives will appear here.</p>
+                </div>
+              ) : (
+                backupFiles.map((f) => (
+                  <div className="file-row" key={f.id} style={{ cursor: 'pointer' }} onClick={() => openFilePreview(f)}>
+                    <div className="file-icon" style={{ color: '#059669' }}><HardDrive size={19} /></div>
+                    <div className="file-meta">
+                      <strong>{f.name}</strong>
+                      <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
+                    </div>
+                  </div>
+                ))
+              )}
             </>
           );
         })()}
