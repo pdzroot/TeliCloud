@@ -658,7 +658,17 @@ export default function App() {
 
           {step === 4 && (
             <div style={{ textAlign: 'center' }}>
-              <h3 style={{ fontSize: 17, marginBottom: 6 }}>Scan with Telegram or TeliCloud</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, textAlign: 'left' }}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => { setStep(1); setQrCodeUrl(''); }}
+                  aria-label="Back to Phone Login"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ fontSize: 17, margin: 0 }}>Scan with Telegram or TeliCloud</h3>
+              </div>
               <p className="helper" style={{ marginTop: 0, marginBottom: 14 }}>
                 Open <strong>Settings → Devices → Link Desktop Device</strong> and scan this QR code.
               </p>
@@ -669,14 +679,6 @@ export default function App() {
                   style={{ width: 210, height: 210, borderRadius: 16, border: '1px solid rgba(15,23,42,0.1)', background: '#fff', padding: 8 }}
                 />
               )}
-              <button
-                type="button"
-                className="link-btn muted"
-                style={{ display: 'block', margin: '14px auto 0' }}
-                onClick={() => { setStep(1); setQrCodeUrl(''); }}
-              >
-                ← Back to Phone Login
-              </button>
             </div>
           )}
 
