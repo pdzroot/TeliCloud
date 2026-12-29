@@ -86,6 +86,21 @@ export default function App() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [showExpired, setShowExpired] = useState(false);
+  const [backupFolders, setBackupFolders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('telicloud_backup_folders');
+      return saved ? JSON.parse(saved) : { Camera: true, Screenshots: false, 'WhatsApp Images': false, 'WhatsApp Video': false, Downloads: false, Instagram: false, Telegram: false };
+    } catch {
+      return { Camera: true, Screenshots: false, 'WhatsApp Images': false, 'WhatsApp Video': false, Downloads: false, Instagram: false, Telegram: false };
+    }
+  });
+  const toggleBackupFolder = (name) => {
+    setBackupFolders((prev) => {
+      const next = { ...prev, [name]: !prev[name] };
+      localStorage.setItem('telicloud_backup_folders', JSON.stringify(next));
+      return next;
+    });
+  };
   const [toast, setToast] = useState('');
   const toastTimerRef = useRef(null);
   const stateRef = useRef({});
@@ -833,6 +848,20 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              <div
+                className="file-row"
+                style={{ cursor: 'pointer', marginBottom: 18 }}
+                onClick={() => setTab('backup-folders')}
+              >
+                <div className="file-icon" style={{ color: '#059669' }}><HardDrive size={19} /></div>
+                <div className="file-meta">
+                  <strong>Folders to Backup</strong>
+                  <small>
+                    {Object.values(backupFolders).filter(Boolean).length} folder(s) selected • Google Photos style
+                  </small>
+                </div>
+                <ChevronDown size={17} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
+              </div>
               {files.length > 0 && (
                 <>
                   <div className="section-head"><h3>ALL FILES ({files.length})</h3></div>
@@ -1029,6 +1058,39 @@ export default function App() {
           );
         })()}
 
+        {tab === 'backup-folders' && (
+          <>
+            <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+              <button className="icon-btn" onClick={() => setTab('files')} aria-label="Back">
+                <ArrowLeft size={18} />
+              </button>
+              <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>Folders to Backup</h3>
+            </div>
+            <p className="helper" style={{ marginBottom: 14, paddingLeft: 4 }}>
+              Choose which device folders should automatically back up to your Telegram Saved Messages.
+            </p>
+            <div className="card" style={{ maxWidth: '100%', padding: '8px 16px' }}>
+              {Object.keys(backupFolders).map((folderName) => {
+                const enabled = Boolean(backupFolders[folderName]);
+                return (
+                  <div className="setting-toggle-row" key={folderName}>
+                    <div>
+                      <strong>{folderName}</strong>
+                      <small>{enabled ? 'Backup ON' : 'Backup OFF'}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className={`toggle-switch ${enabled ? 'on' : ''}`}
+                      onClick={() => toggleBackupFolder(folderName)}
+                      aria-label={`Toggle ${folderName}`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
         {tab === 'transfers' && (
           <div style={{ marginTop: 8 }}>
             {uploadState && (
@@ -1201,6 +1263,18 @@ export default function App() {
                 <ArrowLeft size={19} />
               </button>
               <strong style={{ flex: 1 }}>{preview.file.name}</strong>
+              {preview.url && (
+                <a
+                  href={preview.url}
+                  download={preview.file.name}
+                  className="icon-btn"
+                  aria-label="Download"
+                  title="Download"
+                  style={{ background: '#1a82f7', color: '#fff', textDecoration: 'none' }}
+                >
+                  <Download size={18} />
+                </a>
+              )}
             </div>
             <div className="modal-body">
               {preview.loading ? (
