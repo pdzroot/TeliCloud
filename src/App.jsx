@@ -109,6 +109,64 @@ export default function App() {
   const [qrStatus, setQrStatus] = useState('');
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [qrLoading, setQrLoading] = useState(false);
+  const [scanningQr, setScanningQr] = useState(false);
+  const qrVideoRef = useRef(null);
+  const qrStreamRef = useRef(null);
+
+  const stopQrScanner = () => {
+    if (qrStreamRef.current) {
+      qrStreamRef.current.getTracks().forEach((t) => t.stop());
+      qrStreamRef.current = null;
+    }
+    setScanningQr(false);
+  };
+
+  const startQrScanner = async () => {
+    setQrStatus('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setQrStatus('Camera not supported on this browser. Paste the tg://login link below.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      qrStreamRef.current = stream;
+      setScanningQr(true);
+      setTimeout(() => {
+        if (qrVideoRef.current) {
+          qrVideoRef.current.srcObject = stream;
+          qrVideoRef.current.play().catch(() => {});
+        }
+      }, 100);
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        const scanLoop = async () => {
+          if (!qrStreamRef.current || !qrVideoRef.current) return;
+          try {
+            const codes = await detector.detect(qrVideoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              const raw = codes[0].rawValue;
+              stopQrScanner();
+              setQrLinkInput(raw);
+              setQrStatus('QR detected! Authorizing login...');
+              await acceptQrLoginToken(raw);
+              setQrStatus('Success! Device authorized.');
+              return;
+            }
+          } catch (_) {}
+          if (qrStreamRef.current) requestAnimationFrame(scanLoop);
+        };
+        requestAnimationFrame(scanLoop);
+      } else {
+        setQrStatus('Camera active. Live auto-detect requires Chrome/Android WebView.');
+      }
+    } catch (e) {
+      setQrStatus('Camera permission denied. Please allow Camera access in browser/app settings.');
+      setScanningQr(false);
+    }
+  };
   const grantPerm = async (key) => {
     if (key === 'notifications' && typeof Notification !== 'undefined' && Notification.requestPermission) {
       try { await Notification.requestPermission(); } catch (_) {}
@@ -1243,14 +1301,32 @@ export default function App() {
         {tab === 'qr-link' && (
           <>
             <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
-              <button className="icon-btn" onClick={() => setTab('settings')} aria-label="Back">
+              <button className="icon-btn" onClick={() => { stopQrScanner(); setTab('settings'); }} aria-label="Back">
                 <ArrowLeft size={18} />
               </button>
               <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>Link Web / QR Login</h3>
             </div>
             <div className="card" style={{ maxWidth: '100%', marginTop: 10 }}>
-              <p className="helper" style={{ marginTop: 0, marginBottom: 12 }}>
-                Paste the <code>tg://login?token=...</code> link from TeliCloud Web or Telegram QR to instantly authorize login from this signed-in device.
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ marginTop: 0, marginBottom: 14 }}
+                onClick={scanningQr ? stopQrScanner : startQrScanner}
+              >
+                {scanningQr ? 'Stop Camera' : 'Scan QR with Camera'}
+              </button>
+              {scanningQr && (
+                <div style={{ marginBottom: 14, borderRadius: 16, overflow: 'hidden', background: '#000' }}>
+                  <video
+                    ref={qrVideoRef}
+                    playsInline
+                    muted
+                    style={{ width: '100%', maxHeight: 260, objectFit: 'cover', display: 'block' }}
+                  />
+                </div>
+              )}
+              <p className="helper" style={{ marginTop: 0, marginBottom: 10 }}>
+                Or paste the <code>tg://login?token=...</code> link below:
               </p>
               <input
                 className="input"
