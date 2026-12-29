@@ -16,6 +16,7 @@ import {
   listSavedMessages,
   refreshProfile,
   logoutTelegram,
+  setSessionRevokedHandler,
 } from './telegram';
 import PdfViewer from './PdfViewer';
 import HelpPage from './HelpPage';
@@ -207,6 +208,15 @@ export default function App() {
   };
 
   useEffect(() => {
+    setSessionRevokedHandler(() => {
+      localStorage.removeItem('telicloud_session');
+      localStorage.removeItem('telicloud_profile');
+      localStorage.removeItem('telicloud_phone');
+      localStorage.removeItem('telicloud_pin');
+      setFiles([]);
+      setThumbs({});
+      setShowExpired(true);
+    });
     if (profile) loadFilesAndProfile();
   }, []);
 
@@ -252,7 +262,7 @@ export default function App() {
     setError('');
     const code = otp.replace(/\D/g, '');
     if (code.length < 5) {
-      setError('Please enter the 5-digit verification code sent by Telegram.');
+      setError('Please enter the 5 or 6 digit verification code sent by Telegram.');
       return;
     }
     setBusy(true);

@@ -2,8 +2,30 @@ let activeClient = null;
 let pendingPhoneCodeHash = null;
 let pendingPhone = null;
 let pendingCreds = null;
-
 let gramJSCache = null;
+let sessionRevokedHandler = null;
+
+export function setSessionRevokedHandler(fn) {
+  sessionRevokedHandler = fn;
+}
+
+const REVOKED_ERRORS = [
+  'AUTH_KEY_UNREGISTERED',
+  'SESSION_REVOKED',
+  'AUTH_KEY_INVALID',
+  'USER_DEACTIVATED',
+  'USER_DEACTIVATED_BAN',
+  'SESSION_EXPIRED',
+];
+
+function checkRevoked(err) {
+  const code = String(err?.errorMessage || err?.message || '');
+  if (REVOKED_ERRORS.some((key) => code.includes(key))) {
+    if (sessionRevokedHandler) sessionRevokedHandler();
+    return true;
+  }
+  return false;
+}
 
 async function loadGramJS() {
   if (gramJSCache) return gramJSCache;
@@ -63,6 +85,9 @@ async function getClient() {
   const client = new TelegramClient(new StringSession(savedSession), apiId, apiHash, {
     connectionRetries: 3,
     useWSS: true,
+    deviceModel: 'TeliCloud',
+    systemVersion: 'Android',
+    appVersion: '',
   });
   await client.connect();
   activeClient = client;
@@ -100,6 +125,9 @@ export async function sendTelegramCode(phone, customApiId, customApiHash) {
   const client = new TelegramClient(new StringSession(''), creds.apiId, creds.apiHash, {
     connectionRetries: 3,
     useWSS: true,
+    deviceModel: 'TeliCloud',
+    systemVersion: 'Android',
+    appVersion: '',
   });
   await client.connect();
   const result = await client.sendCode(creds, phone);
@@ -118,6 +146,9 @@ export async function verifyTelegramCode(code) {
   if (!activeClient || !pendingPhoneCodeHash || !pendingPhone) {
     throw new Error('Session expired. Please request a new code.');
   }
+  if (!activeClient.connected) {
+    await activeClient.connect();
+  }
   const { Api } = await loadGramJS();
   try {
     await activeClient.invoke(
@@ -127,9 +158,19 @@ export async function verifyTelegramCode(code) {
         phoneCode: code,
       })
     );
-    const profile = await fetchProfileWithPhoto(activeClient, pendingPhone);
+    const me = await activeClient.getMe();
     const session = activeClient.session.save();
-    return { needsPassword: false, session, profile };
+    return {
+      needsPassword: false,
+      session,
+      profile: {
+        id: me.id?.toString() || '',
+        name: [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'User',
+        username: me.username || '',
+        phone: pendingPhone || me.phone || '',
+        photoUrl: '',
+      },
+    };
   } catch (err) {
     if (err?.errorMessage === 'SESSION_PASSWORD_NEEDED') {
       return { needsPassword: true };
@@ -140,6 +181,9 @@ export async function verifyTelegramCode(code) {
 
 export async function verifyTelegram2FA(password) {
   if (!activeClient) throw new Error('Session expired. Please start again.');
+  if (!activeClient.connected) {
+    await activeClient.connect();
+  }
   const creds = pendingCreds || (await resolveConfig(
     localStorage.getItem('telicloud_api_id'),
     localStorage.getItem('telicloud_api_hash')
@@ -148,9 +192,18 @@ export async function verifyTelegram2FA(password) {
     password: async () => password,
     onError: (e) => { throw e; },
   });
-  const profile = await fetchProfileWithPhoto(activeClient, pendingPhone);
+  const me = await activeClient.getMe();
   const session = activeClient.session.save();
-  return { session, profile };
+  return {
+    session,
+    profile: {
+      id: me.id?.toString() || '',
+      name: [me.firstName, me.lastName].filter(Boolean).join(' ') || me.username || 'User',
+      username: me.username || '',
+      phone: pendingPhone || me.phone || '',
+      photoUrl: '',
+    },
+  };
 }
 
 export async function uploadToSavedMessages(file, onProgress) {
@@ -267,38 +320,48 @@ export async function downloadSavedMessage(msgId, mimeType = 'application/octet-
 }
 
 export async function listSavedMessages(limit = 25) {
-  const client = await getClient();
-  const messages = await client.getMessages('me', { limit });
-  const files = [];
-  for (const m of messages) {
-    if (!m.media) continue;
-    const doc = m.document || m.media?.document;
-    const photo = m.photo || m.media?.photo;
-    if (doc) {
-      const nameAttr = doc.attributes?.find((a) => a.fileName);
-      files.push({
-        id: m.id,
-        name: nameAttr?.fileName || m.message || `file_${m.id}`,
-        size: Number(doc.size || 0),
-        type: doc.mimeType || 'application/octet-stream',
-        date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
-      });
-    } else if (photo) {
-      files.push({
-        id: m.id,
-        name: m.message || `PHOTO_${m.id}.jpg`,
-        size: 0,
-        type: 'image/jpeg',
-        date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
-      });
+  try {
+    const client = await getClient();
+    const messages = await client.getMessages('me', { limit });
+    const files = [];
+    for (const m of messages) {
+      if (!m.media) continue;
+      const doc = m.document || m.media?.document;
+      const photo = m.photo || m.media?.photo;
+      if (doc) {
+        const nameAttr = doc.attributes?.find((a) => a.fileName);
+        files.push({
+          id: m.id,
+          name: nameAttr?.fileName || m.message || `file_${m.id}`,
+          size: Number(doc.size || 0),
+          type: doc.mimeType || 'application/octet-stream',
+          date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
+        });
+      } else if (photo) {
+        files.push({
+          id: m.id,
+          name: m.message || `PHOTO_${m.id}.jpg`,
+          size: 0,
+          type: 'image/jpeg',
+          date: m.date ? new Date(m.date * 1000).toLocaleDateString() : '',
+        });
+      }
     }
+    return files;
+  } catch (err) {
+    checkRevoked(err);
+    throw err;
   }
-  return files;
 }
 
 export async function refreshProfile() {
-  const client = await getClient();
-  return fetchProfileWithPhoto(client, localStorage.getItem('telicloud_phone') || '');
+  try {
+    const client = await getClient();
+    return await fetchProfileWithPhoto(client, localStorage.getItem('telicloud_phone') || '');
+  } catch (err) {
+    checkRevoked(err);
+    throw err;
+  }
 }
 
 export async function logoutTelegram() {
