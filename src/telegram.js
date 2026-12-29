@@ -172,10 +172,20 @@ export async function verifyTelegramCode(code) {
       },
     };
   } catch (err) {
-    if (err?.errorMessage === 'SESSION_PASSWORD_NEEDED') {
+    const codeMsg = String(err?.errorMessage || '');
+    if (codeMsg === 'SESSION_PASSWORD_NEEDED') {
       return { needsPassword: true };
     }
-    throw new Error(err?.errorMessage || 'Invalid verification code.');
+    if (codeMsg === 'PHONE_CODE_INVALID') {
+      throw new Error('Incorrect OTP code. Please check the code in your Telegram app and try again.');
+    }
+    if (codeMsg === 'PHONE_CODE_EXPIRED') {
+      throw new Error('This OTP code has expired. Tap "Resend Code" to get a new one.');
+    }
+    if (codeMsg.includes('FLOOD_WAIT')) {
+      throw new Error('Too many attempts. Please wait a few moments and try again.');
+    }
+    throw new Error('Incorrect OTP code. Please check your Telegram app and try again.');
   }
 }
 
@@ -362,6 +372,57 @@ export async function refreshProfile() {
     checkRevoked(err);
     throw err;
   }
+}
+
+export async function exportQrLoginToken(customApiId, customApiHash) {
+  const creds = await resolveConfig(customApiId, customApiHash);
+  const { Api, TelegramClient, StringSession, Buffer } = await loadGramJS();
+  if (activeClient) {
+    try { await activeClient.disconnect(); } catch (_) {}
+    activeClient = null;
+  }
+  const client = new TelegramClient(new StringSession(''), creds.apiId, creds.apiHash, {
+    connectionRetries: 3,
+    useWSS: true,
+    deviceModel: 'TeliCloud',
+    systemVersion: 'Android',
+    appVersion: '',
+  });
+  await client.connect();
+  const res = await client.invoke(
+    new Api.auth.ExportLoginToken({
+      apiId: creds.apiId,
+      apiHash: creds.apiHash,
+      exceptIds: [],
+    })
+  );
+  activeClient = client;
+  pendingCreds = creds;
+  if (res.token) {
+    const b64 = Buffer.from(res.token).toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    return {
+      loginUrl: `tg://login?token=${b64}`,
+      expires: res.expires || 0,
+    };
+  }
+  throw new Error('Could not generate QR login token.');
+}
+
+export async function acceptQrLoginToken(raw) {
+  const match = String(raw || '').match(/token=([A-Za-z0-9_-]+)/);
+  if (!match) {
+    throw new Error('Invalid QR code. Scan the TeliCloud Web login QR.');
+  }
+  const base64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+  const { Api, Buffer } = await loadGramJS();
+  const client = await getClient();
+  const tokenBytes = Buffer.from(padded, 'base64');
+  await client.invoke(new Api.auth.AcceptLoginToken({ token: tokenBytes }));
+  return true;
 }
 
 export async function logoutTelegram() {

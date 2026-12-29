@@ -487,12 +487,15 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
 }
 .modal-body img, .modal-body video {
   max-width: 100%;
   max-height: 80dvh;
   border-radius: 8px;
   object-fit: contain;
+  touch-action: pan-x pan-y pinch-zoom;
 }
 .modal-body iframe {
   width: 100%;
@@ -501,6 +504,7 @@ html, body {
   border: none;
   background: #fff;
   border-radius: 12px;
+  touch-action: pan-x pan-y pinch-zoom;
 }
 .modal-foot {
   padding: 12px 16px 18px;

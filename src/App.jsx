@@ -17,6 +17,7 @@ import {
   refreshProfile,
   logoutTelegram,
   setSessionRevokedHandler,
+  acceptQrLoginToken,
 } from './telegram';
 import PdfViewer from './PdfViewer';
 import HelpPage from './HelpPage';
@@ -95,6 +96,26 @@ export default function App() {
       return { Camera: true, Screenshots: false, 'WhatsApp Images': false, 'WhatsApp Video': false, Downloads: false, Instagram: false, Telegram: false };
     }
   });
+  const [perms, setPerms] = useState(() => {
+    try {
+      const saved = localStorage.getItem('telicloud_perms');
+      return saved ? JSON.parse(saved) : { storage: false, photos: false, videos: false, notifications: false, background: false };
+    } catch {
+      return { storage: false, photos: false, videos: false, notifications: false, background: false };
+    }
+  });
+  const [qrLinkInput, setQrLinkInput] = useState('');
+  const [qrStatus, setQrStatus] = useState('');
+  const grantPerm = async (key) => {
+    if (key === 'notifications' && typeof Notification !== 'undefined' && Notification.requestPermission) {
+      try { await Notification.requestPermission(); } catch (_) {}
+    }
+    setPerms((prev) => {
+      const next = { ...prev, [key]: true };
+      localStorage.setItem('telicloud_perms', JSON.stringify(next));
+      return next;
+    });
+  };
   const toggleBackupFolder = (name) => {
     setBackupFolders((prev) => {
       const next = { ...prev, [name]: !prev[name] };
@@ -872,25 +893,6 @@ export default function App() {
                 </div>
                 <ChevronDown size={17} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
               </div>
-              {files.length > 0 && (
-                <>
-                  <div className="section-head"><h3>ALL FILES ({files.length})</h3></div>
-                  {files.map((f) => (
-                    <div
-                      className="file-row"
-                      key={f.id}
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => openFilePreview(f)}
-                    >
-                      <div className="file-icon"><File size={19} /></div>
-                      <div className="file-meta">
-                        <strong>{f.name}</strong>
-                        <small>{formatBytes(f.size)} {f.date ? `• ${f.date}` : ''}</small>
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
             </>
           );
         })()}
@@ -1129,6 +1131,107 @@ export default function App() {
           </div>
         )}
 
+        {tab === 'permissions' && (() => {
+          const permList = [
+            { key: 'storage', title: 'Files & Storage', desc: 'Upload, download, and manage PDFs, APKs & ZIPs', icon: HardDrive, color: '#059669' },
+            { key: 'photos', title: 'Photos Access', desc: 'Show and back up photos from your device', icon: ImageIcon, color: '#1a82f7' },
+            { key: 'videos', title: 'Videos Access', desc: 'Play and back up videos to Saved Messages', icon: Video, color: '#7c3aed' },
+            { key: 'notifications', title: 'Notifications', desc: 'Show upload & backup progress alerts', icon: ShieldCheck, color: '#0891b2' },
+            { key: 'background', title: 'Background Backup', desc: 'Allow auto-backup when the app is closed', icon: RefreshCw, color: '#f59e0b' },
+          ];
+          return (
+            <>
+              <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+                <button className="icon-btn" onClick={() => setTab('settings')} aria-label="Back">
+                  <ArrowLeft size={18} />
+                </button>
+                <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>Permissions</h3>
+              </div>
+              <p className="helper" style={{ marginBottom: 14, paddingLeft: 4 }}>
+                Manage app access for smooth uploads, previews, and backups.
+              </p>
+              {permList.map(({ key, title, desc, icon: Icon, color }) => {
+                const granted = Boolean(perms[key]);
+                return (
+                  <div className="file-row" key={key}>
+                    <div className="file-icon" style={{ color }}><Icon size={20} /></div>
+                    <div className="file-meta">
+                      <strong>{title}</strong>
+                      <small>{desc}</small>
+                    </div>
+                    {granted ? (
+                      <span
+                        style={{
+                          background: 'rgba(16,185,129,0.14)',
+                          color: '#059669',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: '6px 12px',
+                          borderRadius: 99,
+                          flexShrink: 0,
+                        }}
+                      >
+                        Granted
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ width: 'auto', margin: 0, padding: '7px 14px', fontSize: 12, flexShrink: 0 }}
+                        onClick={() => grantPerm(key)}
+                      >
+                        Allow
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          );
+        })()}
+
+        {tab === 'qr-link' && (
+          <>
+            <div className="section-head" style={{ marginTop: 6, justifyContent: 'flex-start', gap: 10 }}>
+              <button className="icon-btn" onClick={() => setTab('settings')} aria-label="Back">
+                <ArrowLeft size={18} />
+              </button>
+              <h3 style={{ borderLeft: 'none', paddingLeft: 0 }}>Link Web / QR Login</h3>
+            </div>
+            <div className="card" style={{ maxWidth: '100%', marginTop: 10 }}>
+              <p className="helper" style={{ marginTop: 0, marginBottom: 12 }}>
+                Paste the <code>tg://login?token=...</code> link from TeliCloud Web or Telegram QR to instantly authorize login from this signed-in device.
+              </p>
+              <input
+                className="input"
+                placeholder="tg://login?token=..."
+                value={qrLinkInput}
+                onChange={(e) => setQrLinkInput(e.target.value)}
+              />
+              {qrStatus && (
+                <div className={qrStatus.startsWith('Success') ? 'info-banner' : 'alert-error'} style={{ marginTop: 8 }}>
+                  {qrStatus}
+                </div>
+              )}
+              <button
+                className="btn-primary"
+                onClick={async () => {
+                  setQrStatus('');
+                  try {
+                    await acceptQrLoginToken(qrLinkInput.trim());
+                    setQrStatus('Success! Web device authorized.');
+                    setQrLinkInput('');
+                  } catch (e) {
+                    setQrStatus(e?.message || 'Unable to authorize QR token.');
+                  }
+                }}
+              >
+                Authorize Web Login
+              </button>
+            </div>
+          </>
+        )}
+
         {tab === 'settings' && (
           <div className="card" style={{ maxWidth: '100%', marginTop: 8 }}>
             <div className="profile-card">
@@ -1146,6 +1249,30 @@ export default function App() {
               <span className="helper" style={{ margin: 0 }}>
                 Uploads are saved directly to your Telegram Saved Messages.
               </span>
+            </div>
+            <div
+              className="file-row"
+              style={{ cursor: 'pointer', marginBottom: 14, boxShadow: 'none', border: '1px solid rgba(15,23,42,0.08)' }}
+              onClick={() => setTab('permissions')}
+            >
+              <div className="file-icon" style={{ color: '#059669' }}><ShieldCheck size={19} /></div>
+              <div className="file-meta">
+                <strong>Permissions</strong>
+                <small>{Object.values(perms).filter(Boolean).length} / 5 Granted</small>
+              </div>
+              <ChevronDown size={17} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
+            </div>
+            <div
+              className="file-row"
+              style={{ cursor: 'pointer', marginBottom: 14, boxShadow: 'none', border: '1px solid rgba(15,23,42,0.08)' }}
+              onClick={() => { setQrStatus(''); setTab('qr-link'); }}
+            >
+              <div className="file-icon" style={{ color: '#1a82f7' }}><KeyRound size={19} /></div>
+              <div className="file-meta">
+                <strong>Link Web / QR Login</strong>
+                <small>Authorize TeliCloud Web from this device</small>
+              </div>
+              <ChevronDown size={17} style={{ transform: 'rotate(-90deg)', color: '#64748b' }} />
             </div>
             <div className="setting-toggle-row">
               <div>
@@ -1345,8 +1472,8 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="modal-foot">
-              {preview.file.type?.startsWith('image/') && files.filter((f) => f.type?.startsWith('image/')).length > 1 && (
+            {preview.file.type?.startsWith('image/') && files.filter((f) => f.type?.startsWith('image/')).length > 1 && (
+              <div className="modal-foot">
                 <div style={{ display: 'flex', gap: 8, marginRight: 'auto' }}>
                   <button className="icon-btn" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }} onClick={() => stepPhoto(-1)} aria-label="Previous photo">
                     <ArrowLeft size={18} />
@@ -1355,18 +1482,8 @@ export default function App() {
                     <ArrowLeft size={18} />
                   </button>
                 </div>
-              )}
-              {preview.url && (
-                <a
-                  href={preview.url}
-                  download={preview.file.name}
-                  className="btn-primary"
-                  style={{ width: 'auto', margin: 0, padding: '10px 18px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
-                >
-                  <Download size={16} /> Download
-                </a>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}
