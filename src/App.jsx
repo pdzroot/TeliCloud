@@ -17,6 +17,7 @@ import {
   refreshProfile,
   logoutTelegram,
   setSessionRevokedHandler,
+  exportQrLoginToken,
   acceptQrLoginToken,
 } from './telegram';
 import PdfViewer from './PdfViewer';
@@ -106,6 +107,8 @@ export default function App() {
   });
   const [qrLinkInput, setQrLinkInput] = useState('');
   const [qrStatus, setQrStatus] = useState('');
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
+  const [qrLoading, setQrLoading] = useState(false);
   const grantPerm = async (key) => {
     if (key === 'notifications' && typeof Notification !== 'undefined' && Notification.requestPermission) {
       try { await Notification.requestPermission(); } catch (_) {}
@@ -569,6 +572,27 @@ export default function App() {
               <button className="btn-primary" disabled={busy || !cfToken} onClick={handleSendOtp}>
                 {busy ? 'Sending Code...' : 'Continue'}
               </button>
+              <button
+                type="button"
+                className="accordion-btn"
+                style={{ justifyContent: 'center', marginTop: 10 }}
+                disabled={qrLoading}
+                onClick={async () => {
+                  setError('');
+                  setQrLoading(true);
+                  try {
+                    const res = await exportQrLoginToken(customApiId.trim(), customApiHash.trim());
+                    setQrCodeUrl(res.loginUrl);
+                    setStep(4);
+                  } catch (e) {
+                    setError(e?.message || 'Could not generate QR code.');
+                  } finally {
+                    setQrLoading(false);
+                  }
+                }}
+              >
+                {qrLoading ? 'Generating QR...' : 'Log in with QR Code'}
+              </button>
 
               <div className="help-divider">NEED HELP?</div>
               <div className="help-grid">
@@ -630,6 +654,30 @@ export default function App() {
                 </button>
               </div>
             </>
+          )}
+
+          {step === 4 && (
+            <div style={{ textAlign: 'center' }}>
+              <h3 style={{ fontSize: 17, marginBottom: 6 }}>Scan with Telegram or TeliCloud</h3>
+              <p className="helper" style={{ marginTop: 0, marginBottom: 14 }}>
+                Open <strong>Settings → Devices → Link Desktop Device</strong> and scan this QR code.
+              </p>
+              {qrCodeUrl && (
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrCodeUrl)}`}
+                  alt="TeliCloud QR Login"
+                  style={{ width: 210, height: 210, borderRadius: 16, border: '1px solid rgba(15,23,42,0.1)', background: '#fff', padding: 8 }}
+                />
+              )}
+              <button
+                type="button"
+                className="link-btn muted"
+                style={{ display: 'block', margin: '14px auto 0' }}
+                onClick={() => { setStep(1); setQrCodeUrl(''); }}
+              >
+                ← Back to Phone Login
+              </button>
+            </div>
           )}
 
           {step === 3 && (
