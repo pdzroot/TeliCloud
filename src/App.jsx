@@ -340,6 +340,20 @@ export default function App() {
     }
   };
 
+  const handleResendOtp = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await sendTelegramCode(fullPhone, customApiId.trim(), customApiHash.trim());
+      setOtp('');
+      showToast('New OTP sent to your Telegram app!');
+    } catch (e) {
+      setError(e?.message || 'Could not resend OTP. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleVerifyOtp = async () => {
     setError('');
     const code = otp.replace(/\D/g, '');
@@ -706,7 +720,9 @@ export default function App() {
                 {busy ? 'Verifying...' : 'Verify Code'}
               </button>
               <div className="link-row">
-                <button className="link-btn" disabled={busy} onClick={handleSendOtp}>Resend Code</button>
+                <button className="link-btn" disabled={busy} onClick={handleResendOtp}>
+                  {busy ? 'Sending...' : 'Resend Code'}
+                </button>
                 <button className="link-btn muted" onClick={() => setHelpModal('docs')}>
                   Docs
                 </button>
